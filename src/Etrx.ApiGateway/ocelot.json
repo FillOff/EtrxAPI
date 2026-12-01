@@ -13,18 +13,6 @@
       ]
     },
     {
-      "UpstreamPathTemplate": "/api/core/{everything}",
-      "UpstreamHttpMethod": [ "Get", "Post", "Put", "Delete", "Options" ],
-      "DownstreamPathTemplate": "/api/core/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [
-        {
-          "Host": "etrx-core-api",
-          "Port": 8080
-        }
-      ]
-    },
-    {
       "UpstreamPathTemplate": "/openapi/auth.json",
       "UpstreamHttpMethod": [ "Get" ],
       "DownstreamPathTemplate": "/openapi/v1.json",
@@ -35,21 +23,9 @@
           "Port": 8080
         }
       ]
-    },
-    {
-      "UpstreamPathTemplate": "/openapi/core.json",
-      "UpstreamHttpMethod": [ "Get" ],
-      "DownstreamPathTemplate": "/openapi/v1.json",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [
-        {
-          "Host": "etrx-core-api",
-          "Port": 8080
-        }
-      ]
     }
   ],
   "GlobalConfiguration": {
-    "BaseUrl": "http://localhost:5000"
+    "BaseUrl": "http://localhost:8080"
   }
 }

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Etrx.ApiGateway/">
+    <Project Path="src/Etrx.ApiGateway/Etrx.ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/Etrx.Auth/">
+    <Project Path="src/Etrx.Auth/Etrx.Auth.Api/Etrx.Auth.Api.csproj" />
+    <Project Path="src/Etrx.Auth/Etrx.Auth.Application/Etrx.Auth.Application.csproj" />
+    <Project Path="src/Etrx.Auth/Etrx.Auth.Domain/Etrx.Auth.Domain.csproj" />
+    <Project Path="src/Etrx.Auth/Etrx.Auth.Infrastructure/Etrx.Auth.Infrastructure.csproj" />
+  </Folder>
+</Solution>
