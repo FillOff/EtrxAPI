@@ -1,4 +1,4 @@
-﻿using Etrx.Auth.Domain.Interfaces;
+﻿using Etrx.Auth.Domain.Interfaces.Common;
 
 namespace Etrx.Auth.Domain.Entities;
 

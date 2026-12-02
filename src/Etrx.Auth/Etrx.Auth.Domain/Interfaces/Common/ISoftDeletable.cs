@@ -1,4 +1,4 @@
-﻿namespace Etrx.Auth.Domain.Interfaces;
+﻿namespace Etrx.Auth.Domain.Interfaces.Common;
 
 public interface ISoftDeletable
 {
