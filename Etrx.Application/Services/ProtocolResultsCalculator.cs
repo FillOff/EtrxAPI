@@ -1,4 +1,4 @@
-using Etrx.Application.Constants;
+﻿using Etrx.Application.Constants;
 using Etrx.Application.Dtos.Submissions;
 
 namespace Etrx.Application.Services;
@@ -28,7 +28,6 @@ public static class ProtocolResultsCalculator
                     Rating = user.UserRating,
                     SolvedCount = problems.Count,
                     RatedProblemCount = ratings.Count,
-                    // Keep full precision for sorting; round only in the UI.
                     AverageProblemRating = ratings.Count == 0 ? 0 : ratings.Average()
                 };
             })
@@ -42,20 +41,26 @@ public static class ProtocolResultsCalculator
 
     public static List<ProtocolUserMatrixResponseDto> UserMatrix(IEnumerable<ProtocolResultFactDto> facts)
     {
-        var rows = facts.Where(f => Types.Contains(f.ParticipantType)).ToList();
+        var rows = facts.Where(f => Types.Contains(f.ParticipantType)
+            && Divisions.Skip(1).Any(division => string.Equals(f.Division?.Trim(), division,
+                StringComparison.OrdinalIgnoreCase))).ToList();
         return rows.GroupBy(f => f.Handle).Select(group =>
         {
             var user = group.First();
             int Count(string division) => group
-                .Where(f => division == "ALL" || string.Equals(f.Division?.Trim(), division, StringComparison.OrdinalIgnoreCase))
+                .Where(f => string.Equals(f.Division?.Trim(), division, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(f => (f.ContestId, f.Index)).Count();
+            var div1 = Count("Div1");
+            var div2 = Count("Div2");
+            var div3 = Count("Div3");
+            var div4 = Count("Div4");
             return new ProtocolUserMatrixResponseDto
             {
                 Handle = user.Handle,
                 Name = $"{user.LastName} {user.FirstName}".Trim(),
                 Rating = user.UserRating,
-                All = Count("ALL"), Div1 = Count("Div1"), Div2 = Count("Div2"),
-                Div3 = Count("Div3"), Div4 = Count("Div4")
+                All = div1 + div2 + div3 + div4,
+                Div1 = div1, Div2 = div2, Div3 = div3, Div4 = div4
             };
         })
         .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Handle, StringComparer.Ordinal).ToList();
@@ -98,7 +103,8 @@ public static class ProtocolResultsCalculator
                 Handle = f.Handle,
                 ContestId = f.ContestId,
                 Index = f.Index,
-                ProblemRating = f.ProblemRating
+                ProblemRating = f.ProblemRating,
+                ProblemName = f.ProblemName
             })
             .ToList();
     }
@@ -117,6 +123,8 @@ public static class ProtocolResultsCalculator
     private static IEnumerable<ProtocolResultFactDto> Filter(
         IEnumerable<ProtocolResultFactDto> facts, string division, string type) =>
         facts.Where(f => Types.Contains(f.ParticipantType)
+            && Divisions.Skip(1).Any(validDivision => string.Equals(f.Division?.Trim(), validDivision,
+                StringComparison.OrdinalIgnoreCase))
             && (type == ParticipantTypes.All || f.ParticipantType == type)
             && (division == "ALL" || string.Equals(f.Division?.Trim(), division,
                 StringComparison.OrdinalIgnoreCase)));
