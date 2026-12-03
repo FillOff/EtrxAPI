@@ -1,4 +1,4 @@
-using Etrx.Application.Constants;
+﻿using Etrx.Application.Constants;
 using Etrx.Application.Dtos.Submissions;
 using Etrx.Application.Queries;
 using Etrx.Application.Repositories;
@@ -46,8 +46,8 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
     {
         var query = _dbSet
             .AsNoTracking()
-            .Where(s => 
-                s.CreationTimeSeconds >= unixFrom && 
+            .Where(s =>
+                s.CreationTimeSeconds >= unixFrom &&
                 s.CreationTimeSeconds <= unixTo);
 
         if (contestId is not null)
@@ -81,7 +81,6 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
     public async Task<List<ProtocolResultFactDto>> GetResultFactsAsync(
         long unixFrom, long unixUntil, int? contestId, CancellationToken cancellationToken = default)
     {
-        // LEFT JOINs keep solved problems whose contest/rating has not been imported yet.
         var accepted = _context.Submissions.AsNoTracking().Where(s =>
             s.CreationTimeSeconds >= unixFrom && s.CreationTimeSeconds < unixUntil
             && s.Verdict == Verdicts.Ok
@@ -100,8 +99,8 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
             from contest in contests.DefaultIfEmpty()
             join problem in _context.Problems.AsNoTracking()
                 on new { submission.ContestId, submission.Index }
-                equals new { problem.ContestId, problem.Index } into problems
-            from problem in problems.DefaultIfEmpty()
+                equals new { problem.ContestId, problem.Index } into loadedProblems
+            from problem in loadedProblems.DefaultIfEmpty()
             select new
             {
                 user.Handle, user.FirstName, user.LastName, UserRating = user.Rating,
@@ -110,10 +109,35 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
                 ProblemRating = problem == null ? (int?)null : problem.Rating
             };
 
-        // Deduplicate in PostgreSQL before materializing; failed/repeated sends are not loaded.
         var rows = await query.Distinct().ToListAsync(cancellationToken);
+
+        var contestIds = rows.Select(r => r.ContestId).Distinct().ToList();
+        var problemKeys = rows
+            .Select(r => (r.ContestId, r.Index))
+            .ToHashSet();
+
+        List<Problem> problems = contestIds.Count == 0
+            ? new List<Problem>()
+            : await _context.Problems
+                .AsNoTracking()
+                .Include(p => p.ProblemTranslations)
+                .Where(p => contestIds.Contains(p.ContestId))
+                .ToListAsync(cancellationToken);
+
+        var problemNames = problems
+            .Where(p => problemKeys.Contains((p.ContestId, p.Index)))
+            .ToDictionary(
+                p => (p.ContestId, p.Index),
+                p => p.ProblemTranslations
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Name))
+                    .OrderBy(t => t.LanguageCode == "ru" ? 0 : t.LanguageCode == "en" ? 1 : 2)
+                    .Select(t => t.Name)
+                    .FirstOrDefault());
+
         return rows.Select(r => new ProtocolResultFactDto(r.Handle, r.FirstName, r.LastName,
-            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division, r.ProblemRating)).ToList();
+            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division,
+            r.ProblemRating,
+            problemNames.GetValueOrDefault((r.ContestId, r.Index)))).ToList();
     }
 
     public async Task<List<GetUserProtocolResponseDto>> GetUserProtocolAsync(string handle, long unixFrom, long unixTo)
