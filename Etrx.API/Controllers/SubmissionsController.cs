@@ -54,6 +54,21 @@ public class SubmissionsController : ControllerBase
         return Ok(await _submissionsService.GetResultsTasksAsync(handle, dto, cancellationToken));
     }
 
+    [HttpGet("results-by-tags")]
+    public async Task<IActionResult> GetResultsByTagsAsync(
+        [FromQuery] GetTagResultsRequestDto dto, CancellationToken cancellationToken)
+    {
+        return Ok(await _submissionsService.GetResultsByTagsAsync(dto, cancellationToken));
+    }
+
+    [HttpGet("results-tag-tasks/{handle}/{tag}")]
+    public async Task<IActionResult> GetResultsTagTasksAsync(
+        [FromRoute] string handle, [FromRoute] string tag,
+        [FromQuery] GetTagResultsRequestDto dto, CancellationToken cancellationToken)
+    {
+        return Ok(await _submissionsService.GetResultsTagTasksAsync(handle, tag, dto, cancellationToken));
+    }
+
     [HttpGet("results-summary")]
     public async Task<IActionResult> GetResultsSummaryAsync(
         [FromQuery] GetDivisionResultsRequestDto dto, CancellationToken cancellationToken)

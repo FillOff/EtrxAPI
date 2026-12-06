@@ -72,6 +72,33 @@ public class SubmissionsService : ISubmissionsService
         return ProtocolResultsCalculator.Tasks(facts, handle, dto.Division, dto.ParticipantType);
     }
 
+    public async Task<List<ProtocolTagMatrixRowDto>> GetResultsByTagsAsync(
+        GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        var range = ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
+            dto.TYear, dto.TMonth, dto.TDay);
+        var facts = await _unitOfWork.Submissions.GetTagResultFactsAsync(
+            range.From, range.Until, dto, cancellationToken);
+        return facts.GroupBy(f => new { f.Handle, f.Name, f.Rating, f.Tag })
+            .Select(g => new ProtocolTagMatrixRowDto(g.Key.Handle, g.Key.Name, g.Key.Rating, g.Key.Tag,
+                g.Select(f => (f.ContestId, f.Index)).Distinct().Count()))
+            .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.Handle, StringComparer.Ordinal).ToList();
+    }
+
+    public async Task<List<ProtocolTagTaskDto>> GetResultsTagTasksAsync(
+        string handle, string tag, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        var range = ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
+            dto.TYear, dto.TMonth, dto.TDay);
+        var facts = await _unitOfWork.Submissions.GetTagResultFactsAsync(
+            range.From, range.Until, dto with { Tags = [tag] }, cancellationToken);
+        return facts.Where(f => string.Equals(f.Handle, handle, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(f => (f.ContestId, f.Index))
+            .OrderBy(f => f.ContestId).ThenBy(f => f.Index, StringComparer.OrdinalIgnoreCase)
+            .Select(f => new ProtocolTagTaskDto(f.ContestId, f.Index, f.ProblemRating, f.ProblemName)).ToList();
+    }
+
     public async Task<List<ProtocolSummaryResponseDto>> GetResultsSummaryAsync(
         GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
