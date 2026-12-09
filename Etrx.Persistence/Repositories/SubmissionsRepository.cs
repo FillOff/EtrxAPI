@@ -3,6 +3,8 @@ using Etrx.Application.Dtos.Submissions;
 using Etrx.Application.Queries;
 using Etrx.Application.Repositories;
 using Etrx.Domain.Models;
+using Etrx.Domain.Expressions;
+using LinqKit;
 using Etrx.Persistence.Databases;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Dynamic.Core;
@@ -107,13 +109,92 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
                 user.Handle, user.FirstName, user.LastName, UserRating = user.Rating,
                 submission.ContestId, submission.Index, submission.ParticipantType,
                 Division = contest == null ? null : contest.Division,
-                ProblemRating = problem == null ? (int?)null : problem.Rating
+                ProblemRating = problem == null ? (int?)null : problem.Rating,
+                ProblemName = problem == null ? null : problem.ProblemTranslations
+                    .OrderByDescending(t => t.LanguageCode == "ru")
+                    .ThenBy(t => t.LanguageCode)
+                    .Select(t => t.Name).FirstOrDefault()
             };
 
         // Deduplicate in PostgreSQL before materializing; failed/repeated sends are not loaded.
         var rows = await query.Distinct().ToListAsync(cancellationToken);
         return rows.Select(r => new ProtocolResultFactDto(r.Handle, r.FirstName, r.LastName,
-            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division, r.ProblemRating)).ToList();
+            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division, r.ProblemRating, r.ProblemName)).ToList();
+    }
+
+    public async Task<List<ProtocolTagResultFactDto>> GetTagResultFactsAsync(
+        long unixFrom, long unixUntil, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        var selectedTags = dto.Tags.Distinct(StringComparer.Ordinal).ToArray();
+        if (string.IsNullOrWhiteSpace(dto.Division) || selectedTags.Length == 0)
+            return [];
+
+        var difficulty = ProblemExpressions.DifficultyExpression;
+        var problems = _context.Problems.AsNoTracking().AsExpandable()
+            .Where(p => p.Contest.Division == dto.Division);
+        if (dto.Rating.HasValue)
+            problems = problems.Where(p => p.Rating == dto.Rating.Value);
+        if (dto.Difficulty.HasValue)
+            problems = problems.Where(p => difficulty.Invoke(p) == dto.Difficulty.Value);
+
+        // Like Problem Ladder, selected tags are a filter. Every column is the
+        // complete tag combination assigned to a problem, not an individual tag.
+        problems = problems.Where(p => p.Tags.Any() && p.Tags.All(t => selectedTags.Contains(t.Name)));
+        if (dto.ExactTags)
+            problems = problems.Where(p => p.Tags.Count == selectedTags.Length);
+
+        var problemDetails = await problems
+            .Include(p => p.Tags)
+            .Include(p => p.ProblemTranslations)
+            .ToListAsync(cancellationToken);
+        if (problemDetails.Count == 0)
+            return [];
+
+        var problemLookup = problemDetails.ToDictionary(
+            p => (p.ContestId, p.Index),
+            p => new
+            {
+                Tag = string.Join(" + ", p.Tags
+                    .OrderByDescending(t => t.Priority)
+                    .ThenBy(t => t.Name, StringComparer.Ordinal)
+                    .Select(t => t.Name)),
+                p.Rating,
+                Name = p.ProblemTranslations
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Name))
+                    .OrderBy(t => t.LanguageCode == "ru" ? 0 : t.LanguageCode == "en" ? 1 : 2)
+                    .Select(t => t.Name).FirstOrDefault()
+            });
+
+        var submissions = _context.Submissions.AsNoTracking().Where(s =>
+            s.CreationTimeSeconds >= unixFrom && s.CreationTimeSeconds < unixUntil &&
+            s.Verdict == Verdicts.Ok);
+        if (dto.ContestId.HasValue)
+            submissions = submissions.Where(s => s.ContestId == dto.ContestId.Value);
+
+        var accepted = await (
+            from submission in submissions
+            join problem in problems
+                on new { submission.ContestId, submission.Index } equals new { problem.ContestId, problem.Index }
+            join user in _context.Profiles.AsNoTracking() on submission.UserId equals user.Id
+            select new
+            {
+                user.Handle,
+                Name = (user.LastName + " " + user.FirstName).Trim(),
+                user.Rating,
+                submission.ContestId,
+                submission.Index
+            }).Distinct().ToListAsync(cancellationToken);
+
+        return accepted
+            .Where(r => problemLookup.ContainsKey((r.ContestId, r.Index)))
+            .Select(r =>
+            {
+                var problem = problemLookup[(r.ContestId, r.Index)];
+                return new ProtocolTagResultFactDto(r.Handle, r.Name, r.Rating, problem.Tag,
+                    r.ContestId, r.Index, problem.Rating, problem.Name);
+            })
+            .DistinctBy(r => (r.Handle, r.Tag, r.ContestId, r.Index))
+            .ToList();
     }
 
     public async Task<List<GetUserProtocolResponseDto>> GetUserProtocolAsync(string handle, long unixFrom, long unixTo)
