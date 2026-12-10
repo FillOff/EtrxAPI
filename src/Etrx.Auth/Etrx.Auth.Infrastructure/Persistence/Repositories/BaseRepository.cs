@@ -1,6 +1,6 @@
-﻿using Etrx.Auth.Domain.Common;
+﻿using Etrx.Auth.Application.Interfaces.Repositories;
+using Etrx.Auth.Domain.Common;
 using Etrx.Auth.Domain.Entities;
-using Etrx.Auth.Domain.Interfaces.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Etrx.Auth.Infrastructure.Persistence.Repositories;
@@ -17,7 +17,7 @@ public abstract class BaseRepository<TEntity> : IBaseRepository<TEntity>
         _dbSet = _dbContext.Set<TEntity>();
     }
 
-    public async Task<PagedResult<TEntity>> GetAllAsync(int pageNumber, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<TEntity>> GetAllAsync(int pageNumber, int pageSize, CancellationToken cancellationToken)
     {
         var totalCount = _dbSet.Count();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
@@ -40,14 +40,14 @@ public abstract class BaseRepository<TEntity> : IBaseRepository<TEntity>
         return result;
     }
 
-    public async Task<TEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<TEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return await _dbSet
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
-    public async Task<Guid> AddAsync(TEntity entity, CancellationToken cancellationToken = default)
+    public async Task<Guid> AddAsync(TEntity entity, CancellationToken cancellationToken)
     {
         await _dbSet.AddAsync(entity, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -55,7 +55,7 @@ public abstract class BaseRepository<TEntity> : IBaseRepository<TEntity>
         return entity.Id;
     }
 
-    public async Task<Guid> UpdateAsync(TEntity entity, CancellationToken cancellationToken = default)
+    public async Task<Guid> UpdateAsync(TEntity entity, CancellationToken cancellationToken)
     {
         _dbSet.Update(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -63,7 +63,7 @@ public abstract class BaseRepository<TEntity> : IBaseRepository<TEntity>
         return entity.Id;
     }
 
-    public async Task<Guid> DeleteAsync(TEntity entity, CancellationToken cancellationToken = default)
+    public async Task<Guid> DeleteAsync(TEntity entity, CancellationToken cancellationToken)
     {
         _dbSet.Remove(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);

@@ -11,7 +11,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasKey(u => u.Id);
 
         builder.Property(u => u.Role)
-            .HasColumnType("user_role_enum")
+            .HasColumnType(ApplicationDbContext.UserRoleEnumName)
             .IsRequired();
 
         builder.Property(u => u.CreatedAt).IsRequired();

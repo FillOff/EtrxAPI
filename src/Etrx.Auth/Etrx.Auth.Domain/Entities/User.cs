@@ -1,5 +1,5 @@
 ﻿using Etrx.Auth.Domain.Enums;
-using Etrx.Auth.Domain.Interfaces.Common;
+using Etrx.Auth.Domain.Interfaces;
 
 namespace Etrx.Auth.Domain.Entities;
 

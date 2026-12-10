@@ -7,6 +7,8 @@ namespace Etrx.Auth.Infrastructure.Persistence;
 
 public class ApplicationDbContext : DbContext
 {
+    public const string UserRoleEnumName = "user_role_enum";
+
     public ApplicationDbContext(DbContextOptions options)
         : base(options)
     { }
@@ -18,6 +20,6 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserConfiguration).Assembly);
-        modelBuilder.HasPostgresEnum<UserRole>();
+        modelBuilder.HasPostgresEnum<UserRole>(name: UserRoleEnumName);
     }
 }

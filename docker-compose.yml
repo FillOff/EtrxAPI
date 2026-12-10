@@ -7,6 +7,9 @@ services:
     ports: 
       - 8080:8080
     env_file: .env
+    depends_on:
+      etrx-redis:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - etrx-network
@@ -19,6 +22,8 @@ services:
     env_file: .env
     depends_on:
       etrx-auth-db:
+        condition: service_healthy
+      etrx-redis:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -34,6 +39,19 @@ services:
       - etrx_auth_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_AUTH_USER -d $$POSTGRES_AUTH_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-redis:
+    container_name: etrx-redis
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
