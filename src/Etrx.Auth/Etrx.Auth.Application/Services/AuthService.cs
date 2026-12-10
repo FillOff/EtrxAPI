@@ -1,4 +1,7 @@
+using Etrx.Auth.Application.Constants;
 using Etrx.Auth.Application.Dtos.Auth;
+using Etrx.Auth.Application.Extensions;
+using Etrx.Auth.Application.Interfaces.Api;
 using Etrx.Auth.Application.Interfaces.Repositories;
 using Etrx.Auth.Application.Interfaces.Services;
 using Etrx.Auth.Application.Options;
@@ -17,6 +20,8 @@ public class AuthService : IAuthService
 
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IUserExternalLoginRepository _externalLoginRepository;
+    private readonly IDlApiService _dlApiService;
     private readonly IValidationService _validationService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtProvider _jwtProvider;
@@ -29,6 +34,8 @@ public class AuthService : IAuthService
     public AuthService(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        IUserExternalLoginRepository externalLoginRepository,
+        IDlApiService dlApiService,
         IValidationService validationService,
         IPasswordHasher passwordHasher,
         IJwtProvider jwtProvider,
@@ -40,6 +47,8 @@ public class AuthService : IAuthService
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _externalLoginRepository = externalLoginRepository;
+        _dlApiService = dlApiService;
         _validationService = validationService;
         _passwordHasher = passwordHasher;
         _jwtProvider = jwtProvider;
@@ -58,7 +67,7 @@ public class AuthService : IAuthService
             return validation.Error;
         }
 
-        var email = NormalizeEmail(request.Email);
+        var email = request.Email.NormalizeEmail();
 
         if (await _userRepository.ExistsByEmailAsync(email, cancellationToken))
         {
@@ -92,7 +101,7 @@ public class AuthService : IAuthService
             return validation.Error;
         }
 
-        var email = NormalizeEmail(request.Email);
+        var email = request.Email.NormalizeEmail();
         var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
 
         if (user?.PasswordHash is null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
@@ -104,6 +113,97 @@ public class AuthService : IAuthService
         var (refreshToken, plainRefreshToken) = CreateRefreshToken(user.Id, now);
 
         await _refreshTokenRepository.AddAsync(refreshToken, cancellationToken);
+
+        return CreateResponse(user, refreshToken, plainRefreshToken);
+    }
+
+    public async Task<Result<AuthTokensResponseDto>> LoginWithDlAsync(DlLoginRequestDto request, CancellationToken cancellationToken)
+    {
+        var validation = await _validationService.ValidateAsync(request, cancellationToken);
+        if (validation.IsFailure)
+        {
+            return validation.Error;
+        }
+
+        var sessionId = Uri.UnescapeDataString(request.SessionId.Trim());
+
+        var userInfo = await _dlApiService.GetUserInfoAsync(sessionId, cancellationToken);
+        if (userInfo.IsFailure)
+        {
+            return userInfo.Error;
+        }
+
+        var externalUserId = userInfo.Value.UserId.ToString();
+        var now = _timeProvider.GetUtcNow();
+
+        var externalLogin = await _externalLoginRepository.GetByProviderKeyAsync(
+            ExternalLoginProviders.Dl, externalUserId, cancellationToken);
+
+        if (externalLogin is not null)
+        {
+            var (sessionToken, plainSessionToken) = CreateRefreshToken(externalLogin.UserId, now);
+            await _refreshTokenRepository.AddAsync(sessionToken, cancellationToken);
+
+            return CreateResponse(externalLogin.User, sessionToken, plainSessionToken);
+        }
+
+        var userDetails = await _dlApiService.GetUserDetailsAsync(userInfo.Value.UserId, cancellationToken);
+        if (userDetails.IsFailure)
+        {
+            return userDetails.Error;
+        }
+
+        var externalUsername = $"{userDetails.Value.LastName} {userDetails.Value.FirstName}".Trim();
+        var dlEmail = userInfo.Value.Email;
+        var email = string.IsNullOrWhiteSpace(dlEmail) ? null : dlEmail.NormalizeEmail();
+
+        if (email is not null && await _userRepository.ExistsByEmailAsync(email, cancellationToken))
+        {
+            var existingUser = await _userRepository.GetByEmailAsync(email, cancellationToken);
+            if (existingUser is null)
+            {
+                return Error.Conflict("User with this email already exists.");
+            }
+
+            await _externalLoginRepository.AddAsync(new UserExternalLogin
+            {
+                Id = Guid.CreateVersion7(),
+                UserId = existingUser.Id,
+                Provider = ExternalLoginProviders.Dl,
+                ExternalUserId = externalUserId,
+                ExternalUsername = externalUsername,
+                LinkedAt = now
+            }, cancellationToken);
+
+            var (linkedToken, plainLinkedToken) = CreateRefreshToken(existingUser.Id, now);
+            await _refreshTokenRepository.AddAsync(linkedToken, cancellationToken);
+
+            return CreateResponse(existingUser, linkedToken, plainLinkedToken);
+        }
+
+        var user = new User
+        {
+            Id = Guid.CreateVersion7(),
+            Email = email,
+            Role = UserRole.User,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        user.ExternalLogins.Add(new UserExternalLogin
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            Provider = ExternalLoginProviders.Dl,
+            ExternalUserId = externalUserId,
+            ExternalUsername = externalUsername,
+            LinkedAt = now
+        });
+
+        var (refreshToken, plainRefreshToken) = CreateRefreshToken(user.Id, now);
+        user.RefreshTokens.Add(refreshToken);
+
+        await _userRepository.AddAsync(user, cancellationToken);
 
         return CreateResponse(user, refreshToken, plainRefreshToken);
     }
@@ -194,6 +294,4 @@ public class AuthService : IAuthService
             accessToken.ExpiresAt.UtcDateTime,
             refreshToken.ExpiresAt.UtcDateTime);
     }
-
-    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

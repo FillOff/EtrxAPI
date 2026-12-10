@@ -30,6 +30,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(options =>
     {
         options.Title = "Etrx API Gateway";
+        options.AddServer("/");
         options.AddDocument("auth", "Auth Service", "/openapi/auth.json");
         options.AddDocument("core", "Core Service", "/openapi/core.json");
     });

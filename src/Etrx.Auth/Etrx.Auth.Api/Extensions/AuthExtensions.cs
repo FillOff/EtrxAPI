@@ -2,6 +2,7 @@ using System.Text;
 using Etrx.Auth.Application.Constants;
 using Etrx.Auth.Application.Interfaces.Services;
 using Etrx.Auth.Application.Options;
+using Etrx.Auth.Api.Services;
 using Etrx.Auth.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,9 @@ public static class AuthExtensions
             .Validate(o => o.RefreshTokenDays is > 0 and <= 90, "Jwt:RefreshTokenDays must be between 1 and 90.")
             .Validate(o => o.ClockSkewSeconds is >= 0 and <= 300, "Jwt:ClockSkewSeconds must be between 0 and 300.")
             .ValidateOnStart();
+
+        services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.SectionName));
+        services.AddHostedService<DatabaseInitializer>();
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IJwtProvider, JwtProvider>();
@@ -68,9 +72,9 @@ public static class AuthExtensions
 
     private static async Task RejectRevokedSessionAsync(TokenValidatedContext context)
     {
-        if (context.Principal?.GetSessionId() is not { } sessionId)
+        if (context.Principal?.GetUserId() is null || context.Principal.GetSessionId() is not { } sessionId)
         {
-            context.Fail("Token has no session.");
+            context.Fail("Token has no user or session.");
             return;
         }
 

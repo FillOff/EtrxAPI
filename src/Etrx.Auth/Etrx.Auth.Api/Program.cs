@@ -7,6 +7,7 @@ builder.Services
     .AddApplication()
     .AddPersistence(builder.Configuration)
     .AddRedisCache(builder.Configuration)
+    .AddDlApi(builder.Configuration)
     .AddJwtAuthentication(builder.Configuration);
 
 var app = builder.Build();
@@ -23,4 +24,4 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

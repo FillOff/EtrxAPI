@@ -12,6 +12,7 @@ public static class ApplicationExtensions
 
         services.AddScoped<IValidationService, ValidationService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
 
         return services;
     }

@@ -20,6 +20,8 @@ services:
       context: .
       dockerfile: src/Etrx.Auth/Etrx.Auth.Api/Dockerfile
     env_file: .env
+    environment:
+      ConnectionStrings__AuthDatabase: "Host=etrx-auth-db;Port=5432;Database=${POSTGRES_AUTH_DB:?set POSTGRES_AUTH_DB in .env};Username=${POSTGRES_AUTH_USER:?set POSTGRES_AUTH_USER in .env};Password=${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD in .env}"
     depends_on:
       etrx-auth-db:
         condition: service_healthy
@@ -33,6 +35,10 @@ services:
     container_name: etrx-auth-db
     image: postgres:17-alpine
     env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_AUTH_USER:?set POSTGRES_AUTH_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_AUTH_DB:?set POSTGRES_AUTH_DB in .env}
     ports:
       - "5432:5432"
     volumes:

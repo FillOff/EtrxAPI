@@ -38,6 +38,15 @@ public class RefreshTokenRepository : BaseRepository<RefreshToken>, IRefreshToke
         return affected == 1;
     }
 
+    public async Task<IReadOnlyList<Guid>> GetSessionIdsByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .IgnoreQueryFilters()
+            .Where(x => x.UserId == userId)
+            .Select(x => x.SessionId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> DeleteSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken)
     {
         var affected = await _dbSet
@@ -46,6 +55,27 @@ public class RefreshTokenRepository : BaseRepository<RefreshToken>, IRefreshToke
             .ExecuteDeleteAsync(cancellationToken);
 
         return affected > 0;
+    }
+
+    public async Task<IReadOnlyList<Guid>> DeleteOtherSessionsAsync(
+        Guid userId,
+        Guid currentSessionId,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbSet
+            .IgnoreQueryFilters()
+            .Where(x => x.UserId == userId && x.SessionId != currentSessionId);
+
+        var sessionIds = await query
+            .Select(x => x.SessionId)
+            .ToListAsync(cancellationToken);
+
+        if (sessionIds.Count > 0)
+        {
+            await query.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        return sessionIds;
     }
 
     public async Task<IReadOnlyList<Guid>> DeleteAllByUserIdAsync(Guid userId, CancellationToken cancellationToken)
