@@ -9,7 +9,7 @@ builder.Host.AddSerilog();
 builder.Services
     .AddPresentation()
     .AddPersistence(builder.Configuration)
-    .AddApplication(builder.Configuration)
+    .AddApplication()
     .AddExternalServices();
 
 var app = builder.Build();

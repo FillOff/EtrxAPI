@@ -87,6 +87,40 @@ services:
     networks:
       - etrx-network
 
+  etrx-loaders-codeforces:
+    container_name: etrx-loaders-codeforces
+    build:
+      context: .
+      dockerfile: src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+    depends_on:
+      etrx-core-db:
+        condition: service_healthy
+      etrx-core-api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-loaders-ioicodeforces:
+    container_name: etrx-loaders-ioicodeforces
+    build:
+      context: .
+      dockerfile: src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+    depends_on:
+      etrx-core-db:
+        condition: service_healthy
+      etrx-core-api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
   etrx-redis:
     container_name: etrx-redis
     image: redis:7-alpine

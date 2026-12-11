@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using Etrx.Core.Application.Constants;
 using Etrx.Core.Application.Dtos.Problems;
 using Etrx.Core.Application.Interfaces.Api;
-using Etrx.Core.Domain.Models.Codeforces;
+using Etrx.Core.Infrastructure.ExternalServices.Models;
 
 namespace Etrx.Core.Infrastructure.ExternalServices;
 
@@ -28,7 +28,7 @@ public sealed class CodeforcesProgressClient : ICodeforcesProgressClient
         for (var firstSubmission = 1; ; firstSubmission += PageSize)
         {
             await RequestGate.WaitAsync(cancellationToken);
-            CodeforcesResponse<List<CodeforcesSubmission>>? response;
+            CodeforcesProgressResponse? response;
             try
             {
                 var delay = _nextRequestAt - DateTimeOffset.UtcNow;
@@ -38,7 +38,7 @@ public sealed class CodeforcesProgressClient : ICodeforcesProgressClient
                 }
 
                 var url = $"{UserStatusEndpoint}?handle={Uri.EscapeDataString(handle)}&from={firstSubmission}&count={PageSize}";
-                response = await _httpClient.GetFromJsonAsync<CodeforcesResponse<List<CodeforcesSubmission>>>(url, cancellationToken);
+                response = await _httpClient.GetFromJsonAsync<CodeforcesProgressResponse>(url, cancellationToken);
             }
             finally
             {

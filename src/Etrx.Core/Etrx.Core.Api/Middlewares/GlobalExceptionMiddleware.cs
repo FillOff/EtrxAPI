@@ -1,4 +1,3 @@
-using Etrx.Core.Application.Exceptions.Api;
 using Etrx.Core.Application.Exceptions.BadRequest;
 using Etrx.Core.Application.Exceptions.NotFound;
 using Etrx.Core.Application.Exceptions;
@@ -48,7 +47,7 @@ public class GlobalExceptionMiddleware
                 _logger.LogWarning("Request rejected with {StatusCode}: {Message}", statusCode, exception.Message);
             }
 
-            var message = exception is RequestException or ValidationException or CodeforcesApiException
+            var message = exception is RequestException or ValidationException
                 ? exception.Message : "An internal server error has occurred";
             context.Response.StatusCode = statusCode;
             await context.Response.WriteAsJsonAsync(new { Errors = message, StatusCode = statusCode, message },

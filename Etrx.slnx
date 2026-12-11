@@ -14,4 +14,16 @@
     <Project Path="src/Etrx.Core/Etrx.Core.Domain/Etrx.Core.Domain.csproj" />
     <Project Path="src/Etrx.Core/Etrx.Core.Infrastructure/Etrx.Core.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Etrx.Loaders/Etrx.Loaders.Codeforces/">
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Api/Etrx.Loaders.Codeforces.Api.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Application/Etrx.Loaders.Codeforces.Application.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Domain/Etrx.Loaders.Codeforces.Domain.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Infrastructure/Etrx.Loaders.Codeforces.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/">
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Api/Etrx.Loaders.IoiCodeforces.Api.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Application/Etrx.Loaders.IoiCodeforces.Application.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Domain/Etrx.Loaders.IoiCodeforces.Domain.csproj" />
+    <Project Path="src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Infrastructure/Etrx.Loaders.IoiCodeforces.Infrastructure.csproj" />
+  </Folder>
 </Solution>
