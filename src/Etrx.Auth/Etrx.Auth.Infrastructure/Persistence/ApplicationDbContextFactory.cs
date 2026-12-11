@@ -1,4 +1,4 @@
-﻿using Etrx.Auth.Domain.Enums;
+using Etrx.Auth.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 

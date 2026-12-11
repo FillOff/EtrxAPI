@@ -2,22 +2,20 @@ using System.Text.Json.Serialization;
 using Etrx.Core.Api.Services;
 using Etrx.Core.Application.Interfaces.Services;
 using Serilog;
-using Serilog.Events;
 
 namespace Etrx.Core.Api.Extensions;
 
 public static class PresentationExtensions
 {
-    public static IHostBuilder AddSerilog(this IHostBuilder host)
+    public static IServiceCollection AddSerilogLogging(this IServiceCollection services, IConfiguration configuration)
     {
-        host.UseSerilog((_, configuration) => configuration
-            .MinimumLevel.Information()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-            .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
+        services.AddSerilog((serviceProvider, loggerConfiguration) => loggerConfiguration
+            .ReadFrom.Configuration(configuration)
+            .ReadFrom.Services(serviceProvider)
+            .Enrich.FromLogContext()
             .WriteTo.Console());
 
-        return host;
+        return services;
     }
 
     public static IServiceCollection AddPresentation(this IServiceCollection services)

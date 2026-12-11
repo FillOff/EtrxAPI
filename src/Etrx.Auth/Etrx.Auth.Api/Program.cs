@@ -1,6 +1,9 @@
 using Etrx.Auth.Api.Extensions;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.AddSerilog();
 
 builder.Services
     .AddPresentation()
@@ -13,6 +16,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())
 {

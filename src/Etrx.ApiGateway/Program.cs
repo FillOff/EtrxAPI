@@ -3,10 +3,13 @@ using Etrx.ApiGateway.Middlewares;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 using Scalar.AspNetCore;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
+
+builder.Host.AddSerilog();
 
 builder.Services.AddSessionRevocation(builder.Configuration);
 builder.Services.AddOcelot(builder.Configuration);
@@ -21,6 +24,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+app.UseSerilogRequestLogging();
 app.UseRouting();
 app.UseCors();
 app.UseMiddleware<RevokedSessionMiddleware>();
