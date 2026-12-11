@@ -8,4 +8,10 @@
     <Project Path="src/Etrx.Auth/Etrx.Auth.Domain/Etrx.Auth.Domain.csproj" />
     <Project Path="src/Etrx.Auth/Etrx.Auth.Infrastructure/Etrx.Auth.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Etrx.Core/">
+    <Project Path="src/Etrx.Core/Etrx.Core.Api/Etrx.Core.Api.csproj" />
+    <Project Path="src/Etrx.Core/Etrx.Core.Application/Etrx.Core.Application.csproj" />
+    <Project Path="src/Etrx.Core/Etrx.Core.Domain/Etrx.Core.Domain.csproj" />
+    <Project Path="src/Etrx.Core/Etrx.Core.Infrastructure/Etrx.Core.Infrastructure.csproj" />
+  </Folder>
 </Solution>

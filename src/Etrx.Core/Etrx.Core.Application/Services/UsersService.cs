@@ -1,0 +1,81 @@
+using AutoMapper;
+using Etrx.Core.Application.Dtos.Users;
+using Etrx.Core.Application.Exceptions.BadRequest;
+using Etrx.Core.Application.Exceptions.NotFound;
+using Etrx.Core.Application.Interfaces.Repositories.UnitOfWork;
+using Etrx.Core.Application.Interfaces.Services;
+using Etrx.Core.Application.Providers;
+using Etrx.Core.Application.Queries.Common;
+
+namespace Etrx.Core.Application.Services;
+
+public class UsersService : IUsersService
+{
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+
+    public UsersService(
+        IUnitOfWork unitOfWork,
+        IMapper mapper)
+    {
+        _unitOfWork = unitOfWork;
+        _mapper = mapper;
+    }
+
+    public async Task<UsersResponseDto> CreateUserAsync(CreateUserRequestDto dto)
+    {
+        if (await _unitOfWork.Users.GetByHandleAsync(dto.Handle) is not null)
+        {
+            throw new UserAlreadyExistsException(dto.Handle);
+        }
+
+        var user = new Etrx.Core.Domain.Entities.User
+        {
+            Handle = dto.Handle,
+            FirstName = dto.FirstName,
+            LastName = dto.LastName,
+            Organization = dto.Organization,
+            City = dto.City,
+            Grade = dto.Grade
+        };
+
+        await _unitOfWork.Users.AddAsync(user);
+        await _unitOfWork.SaveAsync();
+
+        return _mapper.Map<UsersResponseDto>(user);
+    }
+
+    public async Task DeleteUserByHandleAsync(string handle)
+    {
+        var deleted = await _unitOfWork.Users.DeleteByHandleAsync(handle);
+
+        if (!deleted)
+        {
+            throw new NotFoundException($"User {handle} not found");
+        }
+    }
+
+    public async Task<UsersResponseDto?> GetUserByHandleAsync(string handle)
+    {
+        var user = await _unitOfWork.Users.GetByHandleAsync(handle)
+            ?? throw new NotFoundException($"User {handle} not found");
+
+        var response = _mapper.Map<UsersResponseDto?>(user);
+
+        return response;
+    }
+
+    public async Task<UsersWithPropsResponseDto> GetUsersWithSortAsync(GetSortUserRequestDto dto)
+    {
+        var users = await _unitOfWork.Users.GetWithSortAsync(new SortingQueryParameters(dto.SortField, dto.SortOrder));
+
+        return new UsersWithPropsResponseDto(
+            Users: _mapper.Map<IList<UsersResponseDto>>(users),
+            Properties: SortingFieldsProvider.GetSortFields<UsersResponseDto>());
+    }
+    
+    public async Task<List<string>> GetHandlesAsync()
+    {
+        return await _unitOfWork.Users.GetHandlesAsync();
+    }
+}

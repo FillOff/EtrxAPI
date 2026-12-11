@@ -34,6 +34,39 @@
           "Port": 8080
         }
       ]
+    },
+    {
+      "UpstreamPathTemplate": "/api/{everything}",
+      "UpstreamHttpMethod": [
+        "Get",
+        "Post",
+        "Put",
+        "Delete",
+        "Options"
+      ],
+      "DownstreamPathTemplate": "/api/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "etrx-core-api",
+          "Port": 8080
+        }
+      ],
+      "Priority": 0
+    },
+    {
+      "UpstreamPathTemplate": "/openapi/core.json",
+      "UpstreamHttpMethod": [
+        "Get"
+      ],
+      "DownstreamPathTemplate": "/openapi/v1.json",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "etrx-core-api",
+          "Port": 8080
+        }
+      ]
     }
   ],
   "GlobalConfiguration": {
