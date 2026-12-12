@@ -10,6 +10,5 @@ public class UserProblemSyncConfiguration : IEntityTypeConfiguration<UserProblem
     {
         builder.ToTable("user_problem_sync");
         builder.HasKey(p => p.UserId);
-        builder.HasOne<User>().WithOne().HasForeignKey<UserProblemSync>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

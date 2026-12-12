@@ -11,7 +11,5 @@ public class UserProblemPreferencesConfiguration : IEntityTypeConfiguration<User
         builder.HasKey(p => p.UserId);
         builder.Property(p => p.LadderFiltersJson).IsRequired();
         builder.Property(p => p.FiltersJson).IsRequired();
-        builder.HasOne<User>().WithOne().HasForeignKey<UserProblemPreferences>(p => p.UserId)
-            .OnDelete(DeleteBehavior.Cascade);
     }
 }

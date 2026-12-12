@@ -27,7 +27,7 @@ var app = builder.Build();
 app.UseSerilogRequestLogging();
 app.UseRouting();
 app.UseCors();
-app.UseMiddleware<RevokedSessionMiddleware>();
+app.UseMiddleware<GatewayAuthMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {

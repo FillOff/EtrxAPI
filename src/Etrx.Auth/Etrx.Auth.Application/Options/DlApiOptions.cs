@@ -6,4 +6,6 @@ public class DlApiOptions
 
     public string BaseUrl { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 10;
+
+    public string SessionCookieName { get; set; } = string.Empty;
 }

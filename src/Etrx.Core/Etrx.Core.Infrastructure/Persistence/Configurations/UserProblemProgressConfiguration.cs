@@ -10,7 +10,6 @@ public class UserProblemProgressConfiguration : IEntityTypeConfiguration<UserPro
     {
         builder.ToTable("user_problem_progress");
         builder.HasKey(p => new { p.UserId, p.ContestId, p.Index });
-        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

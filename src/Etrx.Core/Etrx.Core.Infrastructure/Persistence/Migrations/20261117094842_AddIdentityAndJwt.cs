@@ -6,10 +6,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Etrx.Core.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class AddIdentityAndJwt : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(
@@ -253,7 +251,6 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
                 table: "refresh_tokens",
                 column: "user_id");
 
-            // Preserve profile IDs, passwords and active lockouts. BCrypt is upgraded on successful login.
             migrationBuilder.Sql("""
                 INSERT INTO identity_users
                     (id, user_name, normalized_user_name, password_hash, security_stamp, concurrency_stamp,
@@ -306,10 +303,8 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
                 onDelete: ReferentialAction.Cascade);
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Keep accounts created or updated since the upgrade usable after a rollback.
             migrationBuilder.Sql("""
                 INSERT INTO user_credentials
                     (user_id, password_hash, security_stamp, admin_activated, failed_attempts, locked_until)

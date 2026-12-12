@@ -37,6 +37,7 @@ public static class PersistenceExtensions
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IProblemProgressRepository, ProblemProgressRepository>();
         services.AddScoped<IProblemPreferencesRepository, ProblemPreferencesRepository>();
+        services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();
         services.AddScoped<ITransactionExecutor, TransactionExecutor>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 

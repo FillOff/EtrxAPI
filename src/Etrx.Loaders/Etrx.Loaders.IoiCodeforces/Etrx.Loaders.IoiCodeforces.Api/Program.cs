@@ -3,7 +3,7 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.AddSerilog();
+builder.Services.AddSerilogLogging(builder.Configuration);
 
 builder.Services
     .AddPresentation()

@@ -15,8 +15,6 @@ public class CurrentUser : ICurrentUser
     public Guid? UserId =>
         Guid.TryParse(GetHeader(UserHeaders.UserId), out var id) ? id : null;
 
-    public string? Handle => GetHeader(UserHeaders.Handle) is { Length: > 0 } handle ? handle : null;
-
     private string? GetHeader(string name) =>
         _httpContextAccessor.HttpContext?.Request.Headers[name].ToString().Trim();
 }

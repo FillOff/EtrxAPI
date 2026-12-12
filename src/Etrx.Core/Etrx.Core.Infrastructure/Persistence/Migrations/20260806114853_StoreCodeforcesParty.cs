@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Etrx.Core.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class StoreCodeforcesParty : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(
@@ -46,7 +44,6 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
                 filter: "party_id IS NOT NULL");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(

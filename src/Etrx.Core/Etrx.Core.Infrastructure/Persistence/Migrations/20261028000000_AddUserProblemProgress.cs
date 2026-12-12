@@ -39,7 +39,6 @@ public class AddUserProblemProgress : Migration
         migrationBuilder.CreateIndex("ix_submissions_user_id_contest_id_index_verdict", "submissions",
             new[] { "user_id", "contest_id", "index", "verdict" });
 
-        // Restore ALL historical protocol rows, not only the current table page or session.
         migrationBuilder.Sql("""
             INSERT INTO user_problem_progress (user_id, contest_id, index, is_solved, has_failed_attempt, is_deferred)
             SELECT user_id, contest_id, index, bool_or(verdict = 'OK'),

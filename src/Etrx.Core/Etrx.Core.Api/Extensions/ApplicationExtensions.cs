@@ -22,6 +22,7 @@ public static class ApplicationExtensions
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IProblemProgressService, ProblemProgressService>();
         services.AddScoped<IProblemPreferencesService, ProblemPreferencesService>();
+        services.AddScoped<IUserSettingsService, UserSettingsService>();
 
         return services;
     }

@@ -6,10 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Etrx.Core.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class AddTags : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
@@ -59,7 +57,6 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
                 column: "tags_id");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
