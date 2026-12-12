@@ -55,6 +55,15 @@ public class UsersController : ControllerBase
     }
 
     [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<UserResponseDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetUsersAsync(CancellationToken cancellationToken)
+    {
+        var result = await _userService.GetUsersAsync(cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPut("{id:guid}/role")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateRoleAsync(

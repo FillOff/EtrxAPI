@@ -121,6 +121,13 @@ public class UserService : IUserService
         return Result.Success();
     }
 
+    public async Task<Result<IReadOnlyList<UserResponseDto>>> GetUsersAsync(CancellationToken cancellationToken)
+    {
+        var users = await _userRepository.GetAllOrderedByEmailAsync(cancellationToken);
+        IReadOnlyList<UserResponseDto> response = users.Select(ToResponse).ToList();
+        return Result<IReadOnlyList<UserResponseDto>>.Success(response);
+    }
+
     public async Task<Result<UserResponseDto>> UpdateRoleAsync(
         Guid currentUserId,
         Guid userId,

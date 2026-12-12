@@ -1,3 +1,4 @@
+using Etrx.Core.Application.Constants;
 using Etrx.Core.Application.Interfaces.Repositories;
 using Etrx.Core.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,70 @@ public sealed class UserSettingsRepository : IUserSettingsRepository
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             _db.Entry(settings).State = EntityState.Detached;
+            await UpdateAsync();
+        }
+    }
+
+    public async Task SaveCollapsedFilterPanelsAsync(Guid userId, string collapsedFilterPanels, CancellationToken cancellationToken)
+    {
+        var query = _db.UserSettings.Where(s => s.UserId == userId);
+        Task<int> UpdateAsync() => query.ExecuteUpdateAsync(set => set
+            .SetProperty(s => s.CollapsedFilterPanels, collapsedFilterPanels)
+            .SetProperty(s => s.UpdatedAt, DateTimeOffset.UtcNow), cancellationToken);
+
+        if (await UpdateAsync() != 0)
+        {
+            return;
+        }
+
+        var settings = new UserSettings
+        {
+            UserId = userId,
+            Language = UserSettingsValues.DefaultLanguage,
+            Theme = UserSettingsValues.DefaultTheme,
+            CollapsedFilterPanels = collapsedFilterPanels,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        _db.UserSettings.Add(settings);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            _db.Entry(settings).State = EntityState.Detached;
+            await UpdateAsync();
+        }
+    }
+
+    public Task<string?> GetPageFiltersAsync(Guid userId, string page, CancellationToken cancellationToken) =>
+        _db.UserPageFilters.AsNoTracking()
+            .Where(f => f.UserId == userId && f.Page == page)
+            .Select(f => f.FiltersJson)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task SavePageFiltersAsync(Guid userId, string page, string filtersJson, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var query = _db.UserPageFilters.Where(f => f.UserId == userId && f.Page == page);
+        Task<int> UpdateAsync() => query.ExecuteUpdateAsync(set => set
+            .SetProperty(f => f.FiltersJson, filtersJson)
+            .SetProperty(f => f.UpdatedAt, now), cancellationToken);
+
+        if (await UpdateAsync() != 0)
+        {
+            return;
+        }
+
+        var filters = new UserPageFilters { UserId = userId, Page = page, FiltersJson = filtersJson, UpdatedAt = now };
+        _db.UserPageFilters.Add(filters);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            _db.Entry(filters).State = EntityState.Detached;
             await UpdateAsync();
         }
     }

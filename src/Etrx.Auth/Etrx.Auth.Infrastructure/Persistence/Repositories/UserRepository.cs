@@ -17,6 +17,15 @@ public class UserRepository : BaseRepository<User>, IUserRepository
             .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<User>> GetAllOrderedByEmailAsync(CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .OrderBy(u => u.Email)
+            .ThenBy(u => u.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken)
     {
         return await _dbSet

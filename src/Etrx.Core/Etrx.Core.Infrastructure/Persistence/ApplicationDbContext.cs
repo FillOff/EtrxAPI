@@ -24,6 +24,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<UserProblemSync> UserProblemSync { get; set; }
     public DbSet<UserProblemPreferences> UserProblemPreferences { get; set; }
     public DbSet<UserSettings> UserSettings { get; set; }
+    public DbSet<UserPageFilters> UserPageFilters { get; set; }
     public DbSet<UserAccount> UserAccounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

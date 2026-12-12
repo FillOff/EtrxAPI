@@ -257,6 +257,40 @@ public class AuthService : IAuthService
         return Result.Success();
     }
 
+    public async Task<Result<IReadOnlyList<SessionResponseDto>>> GetSessionsAsync(
+        Guid userId,
+        Guid currentSessionId,
+        CancellationToken cancellationToken)
+    {
+        var tokens = await _refreshTokenRepository.GetActiveByUserIdAsync(userId, _timeProvider.GetUtcNow(), cancellationToken);
+
+        IReadOnlyList<SessionResponseDto> sessions = tokens
+            .Select(x => new SessionResponseDto(
+                x.SessionId,
+                x.UserAgent,
+                x.IpAddress,
+                x.CreatedAt.UtcDateTime,
+                x.ExpiresAt.UtcDateTime,
+                x.SessionId == currentSessionId))
+            .OrderByDescending(x => x.Current)
+            .ThenByDescending(x => x.CreatedAt)
+            .ToList();
+
+        return Result<IReadOnlyList<SessionResponseDto>>.Success(sessions);
+    }
+
+    public async Task<Result> LogoutSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken)
+    {
+        if (!await _refreshTokenRepository.DeleteSessionAsync(userId, sessionId, cancellationToken))
+        {
+            return Error.NotFound("Session not found.");
+        }
+
+        await _tokenRevocationService.RevokeSessionAsync(sessionId, cancellationToken);
+
+        return Result.Success();
+    }
+
     public async Task<Result> LogoutAllAsync(Guid userId, CancellationToken cancellationToken)
     {
         var sessionIds = await _refreshTokenRepository.DeleteAllByUserIdAsync(userId, cancellationToken);

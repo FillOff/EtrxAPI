@@ -59,6 +59,28 @@ public class SessionsController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<SessionResponseDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSessionsAsync([FromCurrentUser] CurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var result = await _authService.GetSessionsAsync(currentUser.UserId, currentUser.SessionId, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [Authorize]
+    [HttpDelete("{sessionId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> LogoutSessionAsync(
+        Guid sessionId,
+        [FromCurrentUser] CurrentUser currentUser,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.LogoutSessionAsync(currentUser.UserId, sessionId, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [Authorize]
     [HttpDelete("current")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> LogoutAsync([FromCurrentUser] CurrentUser currentUser, CancellationToken cancellationToken)

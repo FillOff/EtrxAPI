@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Etrx.Core.Application.Constants;
 using Etrx.Core.Application.Dtos.Settings;
 using Etrx.Core.Application.Exceptions;
+using Etrx.Core.Application.Exceptions.BadRequest;
 using Etrx.Core.Application.Exceptions.NotFound;
 using Etrx.Core.Application.Interfaces.Repositories;
 using Etrx.Core.Application.Interfaces.Services;
@@ -36,8 +38,66 @@ public sealed class UserSettingsService : IUserSettingsService
         };
         await _repository.SaveSettingsAsync(settings, cancellationToken);
 
-        var accounts = await _repository.GetAccountsAsync(userId, cancellationToken);
-        return ToResponse(settings, accounts);
+        return await GetAsync(userId, cancellationToken);
+    }
+
+    public async Task<UserSettingsResponseDto> SetFilterPanelAsync(Guid userId, string page, UpdateFilterPanelRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var normalizedPage = page.Trim().ToLowerInvariant();
+        if (!UserSettingsValues.FilterPanelPages.Contains(normalizedPage))
+        {
+            throw new NotFoundException($"Filter panel '{page}' is not supported.");
+        }
+
+        var settings = await _repository.GetSettingsAsync(userId, cancellationToken);
+        var collapsed = ParseCollapsedFilterPanels(settings?.CollapsedFilterPanels);
+        if (request.Collapsed)
+        {
+            collapsed.Add(normalizedPage);
+        }
+        else
+        {
+            collapsed.Remove(normalizedPage);
+        }
+
+        await _repository.SaveCollapsedFilterPanelsAsync(userId, string.Join(',', collapsed.Order(StringComparer.Ordinal)),
+            cancellationToken);
+        return await GetAsync(userId, cancellationToken);
+    }
+
+    public async Task<PageFiltersDto> GetPageFiltersAsync(Guid userId, string page, CancellationToken cancellationToken)
+    {
+        var json = await _repository.GetPageFiltersAsync(userId, NormalizeFilterPage(page), cancellationToken);
+        var filters = json is null
+            ? new Dictionary<string, string>()
+            : JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+        return new PageFiltersDto(filters);
+    }
+
+    public async Task SavePageFiltersAsync(Guid userId, string page, PageFiltersDto request, CancellationToken cancellationToken)
+    {
+        var normalizedPage = NormalizeFilterPage(page);
+        var filters = request.Filters;
+        if (filters is null || filters.Count > UserSettingsValues.MaxPageFilters ||
+            filters.Any(filter => string.IsNullOrWhiteSpace(filter.Key) ||
+                filter.Key.Length > UserSettingsValues.MaxPageFilterKeyLength ||
+                filter.Value is null || filter.Value.Length > RequestLimits.MaxFilterValueLength))
+        {
+            throw new BadRequestException("Invalid filters.");
+        }
+
+        var nonEmptyFilters = filters.Where(filter => !string.IsNullOrEmpty(filter.Value))
+            .ToDictionary(filter => filter.Key, filter => filter.Value);
+        await _repository.SavePageFiltersAsync(userId, normalizedPage, JsonSerializer.Serialize(nonEmptyFilters), cancellationToken);
+    }
+
+    private static string NormalizeFilterPage(string page)
+    {
+        var normalized = page.Trim().ToLowerInvariant();
+        return UserSettingsValues.FilterPages.Contains(normalized)
+            ? normalized
+            : throw new NotFoundException($"Filters for page '{page}' are not supported.");
     }
 
     public async Task<UserAccountResponseDto> LinkAccountAsync(Guid userId, string source, LinkUserAccountRequestDto request,
@@ -80,5 +140,12 @@ public sealed class UserSettingsService : IUserSettingsService
     private static UserSettingsResponseDto ToResponse(UserSettings? settings, IEnumerable<UserAccount> accounts) =>
         new(settings?.Language ?? UserSettingsValues.DefaultLanguage,
             settings?.Theme ?? UserSettingsValues.DefaultTheme,
-            accounts.OrderBy(a => a.Source).Select(a => new UserAccountResponseDto(a.Source, a.Handle)).ToList());
+            accounts.OrderBy(a => a.Source).Select(a => new UserAccountResponseDto(a.Source, a.Handle)).ToList(),
+            ParseCollapsedFilterPanels(settings?.CollapsedFilterPanels).Order(StringComparer.Ordinal).ToList());
+
+    private static HashSet<string> ParseCollapsedFilterPanels(string? value) =>
+        (value ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(UserSettingsValues.FilterPanelPages.Contains)
+            .ToHashSet(StringComparer.Ordinal);
 }

@@ -1,3 +1,4 @@
+using Etrx.Core.Application.Constants;
 using Etrx.Core.Application.Dtos.Settings;
 using Etrx.Core.Application.Exceptions;
 using Etrx.Core.Application.Interfaces.Services;
@@ -30,6 +31,27 @@ public class SettingsController : ControllerBase
     public async Task<IActionResult> UpdateAsync(UpdateUserSettingsRequestDto request, CancellationToken cancellationToken)
     {
         return Ok(await _settingsService.UpdateAsync(UserId, request, cancellationToken));
+    }
+
+    [HttpPut("filter-panels/{page}")]
+    public async Task<IActionResult> SetFilterPanelAsync(string page, UpdateFilterPanelRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _settingsService.SetFilterPanelAsync(UserId, page, request, cancellationToken));
+    }
+
+    [HttpGet("filters/{page}")]
+    public async Task<IActionResult> GetPageFiltersAsync(string page, CancellationToken cancellationToken)
+    {
+        return Ok(await _settingsService.GetPageFiltersAsync(UserId, page, cancellationToken));
+    }
+
+    [HttpPut("filters/{page}")]
+    [RequestSizeLimit(RequestLimits.PreferencesBodyBytes)]
+    public async Task<IActionResult> SavePageFiltersAsync(string page, PageFiltersDto request, CancellationToken cancellationToken)
+    {
+        await _settingsService.SavePageFiltersAsync(UserId, page, request, cancellationToken);
+        return NoContent();
     }
 
     [HttpPut("accounts/{source}")]

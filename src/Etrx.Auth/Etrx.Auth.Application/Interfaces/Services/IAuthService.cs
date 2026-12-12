@@ -10,5 +10,7 @@ public interface IAuthService
     Task<Result<AuthTokensResponseDto>> LoginWithDlAsync(DlLoginRequestDto request, CancellationToken cancellationToken);
     Task<Result<AuthTokensResponseDto>> RefreshTokensAsync(RefreshTokenRequestDto request, CancellationToken cancellationToken);
     Task<Result> LogoutAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<SessionResponseDto>>> GetSessionsAsync(Guid userId, Guid currentSessionId, CancellationToken cancellationToken);
+    Task<Result> LogoutSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken);
     Task<Result> LogoutAllAsync(Guid userId, CancellationToken cancellationToken);
 }

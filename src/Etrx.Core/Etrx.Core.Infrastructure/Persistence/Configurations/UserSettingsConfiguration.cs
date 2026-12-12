@@ -13,5 +13,6 @@ public class UserSettingsConfiguration : IEntityTypeConfiguration<UserSettings>
         builder.HasKey(s => s.UserId);
         builder.Property(s => s.Language).HasMaxLength(UserSettingsValues.MaxValueLength).IsRequired();
         builder.Property(s => s.Theme).HasMaxLength(UserSettingsValues.MaxValueLength).IsRequired();
+        builder.Property(s => s.CollapsedFilterPanels).HasMaxLength(UserSettingsValues.MaxFilterPanelsLength).IsRequired().HasDefaultValue(string.Empty);
     }
 }

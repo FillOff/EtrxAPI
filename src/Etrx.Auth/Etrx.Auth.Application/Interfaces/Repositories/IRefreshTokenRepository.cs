@@ -14,6 +14,7 @@ public interface IRefreshTokenRepository : IBaseRepository<RefreshToken>
         string? ipAddress,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<RefreshToken>> GetActiveByUserIdAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
     Task<IReadOnlyList<Guid>> GetSessionIdsByUserIdAsync(Guid userId, CancellationToken cancellationToken);
     Task<bool> DeleteSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Guid>> DeleteOtherSessionsAsync(Guid userId, Guid currentSessionId, CancellationToken cancellationToken);

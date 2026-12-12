@@ -38,6 +38,19 @@ public class RefreshTokenRepository : BaseRepository<RefreshToken>, IRefreshToke
         return affected == 1;
     }
 
+    public async Task<IReadOnlyList<RefreshToken>> GetActiveByUserIdAsync(
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(x => x.UserId == userId && x.ExpiresAt > now)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetSessionIdsByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         return await _dbSet
