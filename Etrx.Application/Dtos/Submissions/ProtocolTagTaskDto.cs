@@ -1,4 +1,0 @@
-namespace Etrx.Application.Dtos.Submissions;
-
-public sealed record ProtocolTagTaskDto(
-    int ContestId, string Index, int? ProblemRating, string? ProblemName);

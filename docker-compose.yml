@@ -1,33 +1,143 @@
-version: '3.3'
-
 services:
-  api:
-    container_name: etrx.api
+  etrx-api-gateway:
+    container_name: etrx-apigateway
     build:
       context: .
-      dockerfile: Etrx.API/Dockerfile
-    env_file:
-      - .env
-    ports:
-      - "8080:8080"
+      dockerfile: src/Etrx.ApiGateway/Dockerfile
+    ports: 
+      - 8080:8080
+    env_file: .env
     depends_on:
-      db:
+      etrx-redis:
         condition: service_healthy
-
-  db:
-    container_name: etrx.db
+    restart: unless-stopped
+    networks:
+      - etrx-network
+  
+  etrx-auth-api:
+    container_name: etrx-auth-api
+    build:
+      context: .
+      dockerfile: src/Etrx.Auth/Etrx.Auth.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__AuthDatabase: "Host=etrx-auth-db;Port=5432;Database=${POSTGRES_AUTH_DB:?set POSTGRES_AUTH_DB in .env};Username=${POSTGRES_AUTH_USER:?set POSTGRES_AUTH_USER in .env};Password=${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD in .env}"
+    depends_on:
+      etrx-auth-db:
+        condition: service_healthy
+      etrx-redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - etrx-network
+  
+  etrx-auth-db:
+    container_name: etrx-auth-db
     image: postgres:17-alpine
-    env_file: 
-      - .env
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_AUTH_USER:?set POSTGRES_AUTH_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_AUTH_PASSWORD:?set POSTGRES_AUTH_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_AUTH_DB:?set POSTGRES_AUTH_DB in .env}
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - etrx_auth_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_AUTH_USER -d $$POSTGRES_AUTH_DB"]
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-core-api:
+    container_name: etrx-core-api
+    build:
+      context: .
+      dockerfile: src/Etrx.Core/Etrx.Core.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+    depends_on:
+      etrx-core-db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-core-db:
+    container_name: etrx-core-db
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env}
+    ports:
+      - "5433:5432"
+    volumes:
+      - etrx_core_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-loaders-codeforces:
+    container_name: etrx-loaders-codeforces
+    build:
+      context: .
+      dockerfile: src/Etrx.Loaders/Etrx.Loaders.Codeforces/Etrx.Loaders.Codeforces.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+    depends_on:
+      etrx-core-db:
+        condition: service_healthy
+      etrx-core-api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-loaders-ioicodeforces:
+    container_name: etrx-loaders-ioicodeforces
+    build:
+      context: .
+      dockerfile: src/Etrx.Loaders/Etrx.Loaders.IoiCodeforces/Etrx.Loaders.IoiCodeforces.Api/Dockerfile
+    env_file: .env
+    environment:
+      ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+    depends_on:
+      etrx-core-db:
+        condition: service_healthy
+      etrx-core-api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
+  etrx-redis:
+    container_name: etrx-redis
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - etrx-network
 
 volumes:
-  postgres_data:
+  etrx_auth_pgdata:
+  etrx_core_pgdata:
+
+networks:
+  etrx-network:
+    driver: bridge

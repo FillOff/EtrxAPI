@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Etrx.Loaders.IoiCodeforces.Domain\Etrx.Loaders.IoiCodeforces.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Etrx.Core\Etrx.Core.Application\Etrx.Core.Application.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
