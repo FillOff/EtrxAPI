@@ -22,16 +22,21 @@ public class DlApiService : IDlApiService
     }
 
     public Task<Result<DlUserInfo>> GetUserInfoAsync(string sessionId, CancellationToken cancellationToken) =>
-        PostAsync<DlUserInfo>(GetUserInfoPath, new { sessionId }, cancellationToken);
+        SendAsync<DlUserInfo>(
+            () => _httpClient.PostAsJsonAsync(GetUserInfoPath, new { sessionId }, s_jsonOptions, cancellationToken),
+            cancellationToken);
 
     public Task<Result<DlUserDetails>> GetUserDetailsAsync(long userId, CancellationToken cancellationToken) =>
-        PostAsync<DlUserDetails>(GetUserDetailsPath, new { userId }, cancellationToken);
+        SendAsync<DlUserDetails>(
+            () => _httpClient.GetAsync($"{GetUserDetailsPath}?userId={userId}", cancellationToken),
+            cancellationToken);
 
-    private async Task<Result<T>> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
+    private static async Task<Result<T>> SendAsync<T>(
+        Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await _httpClient.PostAsJsonAsync(path, body, s_jsonOptions, cancellationToken);
+            using var response = await send();
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
             {
