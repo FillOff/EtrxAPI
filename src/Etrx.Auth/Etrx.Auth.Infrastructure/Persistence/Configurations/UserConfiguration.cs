@@ -1,4 +1,5 @@
-﻿using Etrx.Auth.Domain.Entities;
+﻿using Etrx.Auth.Application.Constants;
+using Etrx.Auth.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,6 +14,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Role)
             .HasColumnType(ApplicationDbContext.UserRoleEnumName)
             .IsRequired();
+
+        builder.Property(u => u.FirstName).HasMaxLength(AuthLimits.NameMaxLength);
+        builder.Property(u => u.LastName).HasMaxLength(AuthLimits.NameMaxLength);
 
         builder.Property(u => u.CreatedAt).IsRequired();
         builder.Property(u => u.UpdatedAt).IsRequired();

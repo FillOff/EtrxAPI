@@ -47,6 +47,21 @@ public class UsersRepository : GenericRepository<User>, IUsersRepository
             .ToListAsync();
     }
 
+    public Task<List<User>> GetStudentsForDlLinkAsync(CancellationToken cancellationToken)
+    {
+        return _dbSet
+            .AsNoTracking()
+            .Select(u => new User { Id = u.Id, Handle = u.Handle, DlId = u.DlId, FirstName = u.FirstName, LastName = u.LastName })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> SetDlIdAsync(Guid id, long dlId, CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .Where(u => u.Id == id && u.DlId == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.DlId, dlId), cancellationToken) > 0;
+    }
+
     public async Task<List<User>> GetWithSortAsync(SortingQueryParameters parameters)
     {
         string order = parameters.SortOrder == true ? SortOrders.Asc : SortOrders.Desc;

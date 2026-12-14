@@ -1,4 +1,5 @@
 using Etrx.Core.Application.Dtos.Users;
+using Etrx.Core.Application.Constants;
 using FluentValidation;
 
 namespace Etrx.Core.Application.Validators;
@@ -9,13 +10,20 @@ public class CreateUserRequestDtoValidator : AbstractValidator<CreateUserRequest
     {
         RuleFor(x => x.Handle)
             .NotEmpty().WithMessage("Handle can not be empty")
-            .MaximumLength(100).WithMessage("Handle must not exceed 100 characters");
+            .Length(RequestLimits.CodeforcesHandleMinLength, RequestLimits.CodeforcesHandleMaxLength)
+            .WithMessage($"Handle must be {RequestLimits.CodeforcesHandleMinLength}-{RequestLimits.CodeforcesHandleMaxLength} characters long")
+            .Matches(RequestLimits.CodeforcesHandlePattern)
+            .WithMessage("Handle may contain only latin letters, digits, '_', '-' and '.'");
 
         RuleFor(x => x.FirstName)
-            .NotEmpty().WithMessage("FirstName can not be empty");
+            .NotEmpty().WithMessage("FirstName can not be empty")
+            .MaximumLength(RequestLimits.StudentNameMaxLength)
+            .WithMessage($"FirstName must not exceed {RequestLimits.StudentNameMaxLength} characters");
 
         RuleFor(x => x.LastName)
-            .NotEmpty().WithMessage("LastName can not be empty");
+            .NotEmpty().WithMessage("LastName can not be empty")
+            .MaximumLength(RequestLimits.StudentNameMaxLength)
+            .WithMessage($"LastName must not exceed {RequestLimits.StudentNameMaxLength} characters");
 
         RuleFor(x => x.Organization)
             .NotEmpty().WithMessage("Organization can not be empty");

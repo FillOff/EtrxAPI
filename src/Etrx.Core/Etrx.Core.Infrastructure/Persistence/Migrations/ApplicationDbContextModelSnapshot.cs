@@ -489,6 +489,10 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("country");
 
+                    b.Property<long?>("DlId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("dl_id");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text")
@@ -565,6 +569,10 @@ namespace Etrx.Core.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("DlId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_dl_id");
 
                     b.HasIndex("Handle")
                         .IsUnique()

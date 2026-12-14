@@ -11,6 +11,7 @@ builder.Services
     .AddPersistence(builder.Configuration)
     .AddRedisCache(builder.Configuration)
     .AddDlApi(builder.Configuration)
+    .AddCoreApi(builder.Configuration)
     .AddJwtAuthentication(builder.Configuration);
 
 var app = builder.Build();

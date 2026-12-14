@@ -13,15 +13,12 @@ public class LadderPreferencesController : ControllerBase
 {
     private readonly IProblemPreferencesService _preferencesService;
     private readonly ICurrentUser _currentUser;
-    private readonly IUserSettingsService _settingsService;
     private Guid UserId => _currentUser.UserId ?? throw new UnauthorizedException("Authentication is required.");
 
-    public LadderPreferencesController(IProblemPreferencesService preferencesService, ICurrentUser currentUser,
-        IUserSettingsService settingsService)
+    public LadderPreferencesController(IProblemPreferencesService preferencesService, ICurrentUser currentUser)
     {
         _preferencesService = preferencesService;
         _currentUser = currentUser;
-        _settingsService = settingsService;
     }
 
     [HttpGet]
@@ -34,10 +31,7 @@ public class LadderPreferencesController : ControllerBase
     [RequestSizeLimit(RequestLimits.PreferencesBodyBytes)]
     public async Task<IActionResult> SaveAsync(SaveProblemPreferencesRequestDto request, CancellationToken cancellationToken)
     {
-        await _preferencesService.SaveAsync(UserId, await GetHandleAsync(cancellationToken), request, cancellationToken, ladder: true);
+        await _preferencesService.SaveAsync(UserId, request, cancellationToken, ladder: true);
         return NoContent();
     }
-
-    private Task<string> GetHandleAsync(CancellationToken cancellationToken) =>
-        _settingsService.GetRequiredHandleAsync(UserId, Sources.Codeforces, cancellationToken);
 }

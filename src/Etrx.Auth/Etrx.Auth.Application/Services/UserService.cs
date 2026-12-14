@@ -1,4 +1,4 @@
-using Etrx.Auth.Application.Dtos.Auth;
+using Etrx.Auth.Application.Constants;
 using Etrx.Auth.Application.Dtos.Users;
 using Etrx.Auth.Application.Extensions;
 using Etrx.Auth.Application.Interfaces.Repositories;
@@ -36,6 +36,12 @@ public class UserService : IUserService
         _timeProvider = timeProvider;
     }
 
+    public async Task<Result<UserResponseDto>> GetUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _userRepository.GetWithExternalLoginsAsync(userId, cancellationToken);
+        return user is null ? Error.NotFound(UserNotFoundMessage) : ToResponse(user);
+    }
+
     public async Task<Result<UserResponseDto>> UpdateUserAsync(
         Guid userId,
         UpdateUserRequestDto request,
@@ -47,7 +53,7 @@ public class UserService : IUserService
             return validation.Error;
         }
 
-        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+        var user = await _userRepository.GetWithExternalLoginsAsync(userId, cancellationToken);
         if (user is null)
         {
             return Error.NotFound(UserNotFoundMessage);
@@ -123,7 +129,7 @@ public class UserService : IUserService
 
     public async Task<Result<IReadOnlyList<UserResponseDto>>> GetUsersAsync(CancellationToken cancellationToken)
     {
-        var users = await _userRepository.GetAllOrderedByEmailAsync(cancellationToken);
+        var users = await _userRepository.GetAllOrderedByNameAsync(cancellationToken);
         IReadOnlyList<UserResponseDto> response = users.Select(ToResponse).ToList();
         return Result<IReadOnlyList<UserResponseDto>>.Success(response);
     }
@@ -145,7 +151,7 @@ public class UserService : IUserService
             return Error.Forbidden("You cannot change your own role.");
         }
 
-        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+        var user = await _userRepository.GetWithExternalLoginsAsync(userId, cancellationToken);
         if (user is null)
         {
             return Error.NotFound(UserNotFoundMessage);
@@ -170,17 +176,17 @@ public class UserService : IUserService
 
     public async Task<Result> EnsureAdminAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var validation = await _validationService.ValidateAsync(new RegisterUserRequestDto(email, password), cancellationToken);
-        if (validation.IsFailure)
-        {
-            return validation.Error;
-        }
-
         var normalizedEmail = email.NormalizeEmail();
 
         if (await _userRepository.ExistsByEmailAsync(normalizedEmail, cancellationToken))
         {
             return Result.Success();
+        }
+
+        var validation = await _validationService.ValidateAsync(new AdminCredentialsDto(email, password), cancellationToken);
+        if (validation.IsFailure)
+        {
+            return validation.Error;
         }
 
         var now = _timeProvider.GetUtcNow();
@@ -200,5 +206,14 @@ public class UserService : IUserService
     }
 
     private static UserResponseDto ToResponse(User user) =>
-        new(user.Id, user.Username, user.Email, user.Role.ToString(), user.CreatedAt.UtcDateTime, user.UpdatedAt.UtcDateTime);
+        new(
+            user.Id,
+            user.Username,
+            user.Email,
+            user.FirstName,
+            user.LastName,
+            user.ExternalLogins.FirstOrDefault(x => x.Provider == ExternalLoginProviders.Dl && x.DeletedAt == null)?.ExternalUserId,
+            user.Role.ToString(),
+            user.CreatedAt.UtcDateTime,
+            user.UpdatedAt.UtcDateTime);
 }

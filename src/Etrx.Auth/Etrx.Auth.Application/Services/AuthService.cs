@@ -22,6 +22,7 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUserExternalLoginRepository _externalLoginRepository;
     private readonly IDlApiService _dlApiService;
+    private readonly ICoreApiService _coreApiService;
     private readonly IValidationService _validationService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtProvider _jwtProvider;
@@ -36,6 +37,7 @@ public class AuthService : IAuthService
         IRefreshTokenRepository refreshTokenRepository,
         IUserExternalLoginRepository externalLoginRepository,
         IDlApiService dlApiService,
+        ICoreApiService coreApiService,
         IValidationService validationService,
         IPasswordHasher passwordHasher,
         IJwtProvider jwtProvider,
@@ -49,6 +51,7 @@ public class AuthService : IAuthService
         _refreshTokenRepository = refreshTokenRepository;
         _externalLoginRepository = externalLoginRepository;
         _dlApiService = dlApiService;
+        _coreApiService = coreApiService;
         _validationService = validationService;
         _passwordHasher = passwordHasher;
         _jwtProvider = jwtProvider;
@@ -57,40 +60,6 @@ public class AuthService : IAuthService
         _clientContext = clientContext;
         _timeProvider = timeProvider;
         _jwtOptions = jwtOptions.Value;
-    }
-
-    public async Task<Result<AuthTokensResponseDto>> RegisterUserAsync(RegisterUserRequestDto request, CancellationToken cancellationToken)
-    {
-        var validation = await _validationService.ValidateAsync(request, cancellationToken);
-        if (validation.IsFailure)
-        {
-            return validation.Error;
-        }
-
-        var email = request.Email.NormalizeEmail();
-
-        if (await _userRepository.ExistsByEmailAsync(email, cancellationToken))
-        {
-            return Error.Conflict("User with this email already exists.");
-        }
-
-        var now = _timeProvider.GetUtcNow();
-        var user = new User
-        {
-            Id = Guid.CreateVersion7(),
-            Email = email,
-            PasswordHash = _passwordHasher.Hash(request.Password),
-            Role = UserRole.User,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        var (refreshToken, plainRefreshToken) = CreateRefreshToken(user.Id, now);
-        user.RefreshTokens.Add(refreshToken);
-
-        await _userRepository.AddAsync(user, cancellationToken);
-
-        return CreateResponse(user, refreshToken, plainRefreshToken);
     }
 
     public async Task<Result<AuthTokensResponseDto>> LoginUserAsync(LoginUserRequestDto request, CancellationToken cancellationToken)
@@ -133,79 +102,123 @@ public class AuthService : IAuthService
             return userInfo.Error;
         }
 
-        var externalUserId = userInfo.Value.UserId.ToString();
+        var dlId = userInfo.Value.UserId;
+        var externalUserId = dlId.ToString();
         var now = _timeProvider.GetUtcNow();
 
         var externalLogin = await _externalLoginRepository.GetByProviderKeyAsync(
             ExternalLoginProviders.Dl, externalUserId, cancellationToken);
 
-        if (externalLogin is not null)
-        {
-            var (sessionToken, plainSessionToken) = CreateRefreshToken(externalLogin.UserId, now);
-            await _refreshTokenRepository.AddAsync(sessionToken, cancellationToken);
-
-            return CreateResponse(externalLogin.User, sessionToken, plainSessionToken);
-        }
-
-        var userDetails = await _dlApiService.GetUserDetailsAsync(userInfo.Value.UserId, cancellationToken);
-        if (userDetails.IsFailure)
+        var userDetails = await _dlApiService.GetUserDetailsAsync(dlId, cancellationToken);
+        if (userDetails.IsFailure && externalLogin is null)
         {
             return userDetails.Error;
         }
 
-        var externalUsername = $"{userDetails.Value.LastName} {userDetails.Value.FirstName}".Trim();
-        var dlEmail = userInfo.Value.Email;
-        var email = string.IsNullOrWhiteSpace(dlEmail) ? null : dlEmail.NormalizeEmail();
+        var firstName = userDetails.IsSuccess ? NormalizeName(userDetails.Value.FirstName) : null;
+        var lastName = userDetails.IsSuccess ? NormalizeName(userDetails.Value.LastName) : null;
+        var externalUsername = FormatFullName(lastName, firstName);
 
-        if (email is not null && await _userRepository.ExistsByEmailAsync(email, cancellationToken))
+        User user;
+
+        if (externalLogin is not null)
         {
-            var existingUser = await _userRepository.GetByEmailAsync(email, cancellationToken);
-            if (existingUser is null)
+            user = externalLogin.User;
+
+            if (userDetails.IsSuccess && (user.FirstName != firstName || user.LastName != lastName))
             {
-                return Error.Conflict("User with this email already exists.");
+                user.FirstName = firstName;
+                user.LastName = lastName;
+                user.UpdatedAt = now;
+                externalLogin.ExternalUsername = externalUsername;
+
+                await _userRepository.UpdateAsync(user, cancellationToken);
+            }
+        }
+        else
+        {
+            var dlEmail = userInfo.Value.Email;
+            var email = string.IsNullOrWhiteSpace(dlEmail) ? null : dlEmail.NormalizeEmail();
+            if (email is not null && email.Length > AuthLimits.EmailMaxLength)
+            {
+                email = null;
             }
 
-            await _externalLoginRepository.AddAsync(new UserExternalLogin
+            if (email is not null && await _userRepository.ExistsByEmailAsync(email, cancellationToken))
             {
-                Id = Guid.CreateVersion7(),
-                UserId = existingUser.Id,
-                Provider = ExternalLoginProviders.Dl,
-                ExternalUserId = externalUserId,
-                ExternalUsername = externalUsername,
-                LinkedAt = now
-            }, cancellationToken);
+                var existingUser = await _userRepository.GetByEmailAsync(email, cancellationToken);
+                if (existingUser is null)
+                {
+                    return Error.Conflict("User with this email already exists.");
+                }
 
-            var (linkedToken, plainLinkedToken) = CreateRefreshToken(existingUser.Id, now);
-            await _refreshTokenRepository.AddAsync(linkedToken, cancellationToken);
+                await _externalLoginRepository.AddAsync(new UserExternalLogin
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = existingUser.Id,
+                    Provider = ExternalLoginProviders.Dl,
+                    ExternalUserId = externalUserId,
+                    ExternalUsername = externalUsername,
+                    LinkedAt = now
+                }, cancellationToken);
 
-            return CreateResponse(existingUser, linkedToken, plainLinkedToken);
+                existingUser.FirstName = firstName;
+                existingUser.LastName = lastName;
+                existingUser.UpdatedAt = now;
+                await _userRepository.UpdateAsync(existingUser, cancellationToken);
+
+                user = existingUser;
+            }
+            else
+            {
+                user = new User
+                {
+                    Id = Guid.CreateVersion7(),
+                    Email = email,
+                    FirstName = firstName,
+                    LastName = lastName,
+                    Role = UserRole.User,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+
+                user.ExternalLogins.Add(new UserExternalLogin
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = user.Id,
+                    Provider = ExternalLoginProviders.Dl,
+                    ExternalUserId = externalUserId,
+                    ExternalUsername = externalUsername,
+                    LinkedAt = now
+                });
+
+                await _userRepository.AddAsync(user, cancellationToken);
+            }
         }
 
-        var user = new User
-        {
-            Id = Guid.CreateVersion7(),
-            Email = email,
-            Role = UserRole.User,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        user.ExternalLogins.Add(new UserExternalLogin
-        {
-            Id = Guid.CreateVersion7(),
-            UserId = user.Id,
-            Provider = ExternalLoginProviders.Dl,
-            ExternalUserId = externalUserId,
-            ExternalUsername = externalUsername,
-            LinkedAt = now
-        });
+        await _coreApiService.LinkDlStudentAsync(user.Id, dlId, user.FirstName, user.LastName, cancellationToken);
 
         var (refreshToken, plainRefreshToken) = CreateRefreshToken(user.Id, now);
-        user.RefreshTokens.Add(refreshToken);
-
-        await _userRepository.AddAsync(user, cancellationToken);
+        await _refreshTokenRepository.AddAsync(refreshToken, cancellationToken);
 
         return CreateResponse(user, refreshToken, plainRefreshToken);
+    }
+
+    private static string? NormalizeName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var normalized = string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return normalized.Length > AuthLimits.NameMaxLength ? normalized[..AuthLimits.NameMaxLength] : normalized;
+    }
+
+    private static string? FormatFullName(string? lastName, string? firstName)
+    {
+        var fullName = $"{lastName} {firstName}".Trim();
+        return fullName.Length == 0 ? null : fullName;
     }
 
     public async Task<Result<AuthTokensResponseDto>> RefreshTokensAsync(RefreshTokenRequestDto request, CancellationToken cancellationToken)
