@@ -17,11 +17,23 @@ public class UserRepository : BaseRepository<User>, IUserRepository
             .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<User>> GetAllOrderedByEmailAsync(CancellationToken cancellationToken)
+    public async Task<User?> GetWithExternalLoginsAsync(Guid id, CancellationToken cancellationToken)
     {
         return await _dbSet
             .AsNoTracking()
-            .OrderBy(u => u.Email)
+            .Include(u => u.ExternalLogins)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<User>> GetAllOrderedByNameAsync(CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Include(u => u.ExternalLogins)
+            .OrderBy(u => u.LastName == null)
+            .ThenBy(u => u.LastName)
+            .ThenBy(u => u.FirstName)
+            .ThenBy(u => u.Email)
             .ThenBy(u => u.CreatedAt)
             .ToListAsync(cancellationToken);
     }

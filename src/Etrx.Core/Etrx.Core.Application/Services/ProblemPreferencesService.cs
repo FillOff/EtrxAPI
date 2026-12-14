@@ -30,15 +30,10 @@ public sealed class ProblemPreferencesService : IProblemPreferencesService
         return new ProblemPreferencesResponseDto(filters);
     }
 
-    public async Task SaveAsync(Guid userId, string? currentHandle,
+    public async Task SaveAsync(Guid userId,
         SaveProblemPreferencesRequestDto request, CancellationToken cancellationToken, bool ladder = false)
     {
-        if (string.IsNullOrWhiteSpace(request.ExpectedHandle) || request.ExpectedHandle.Length > RequestLimits.MaxHandleLength)
-        {
-            throw new BadRequestException("Invalid expected handle.");
-        }
-
-        if (!string.Equals(currentHandle, request.ExpectedHandle, StringComparison.OrdinalIgnoreCase))
+        if (request.ExpectedUserId != userId)
         {
             throw new ConflictException("The account changed. Filters were not saved.");
         }

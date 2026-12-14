@@ -10,7 +10,7 @@ public class LoginUserRequestDtoValidator : AbstractValidator<LoginUserRequestDt
     {
         RuleFor(x => x.Email)
             .NotEmpty().WithMessage("Email is required.")
-            .MaximumLength(AuthLimits.EmailMaxLength).WithMessage($"Email must not exceed {AuthLimits.EmailMaxLength} characters.");
+            .MaximumLength(AuthLimits.LoginEmailMaxLength).WithMessage($"Email must not exceed {AuthLimits.LoginEmailMaxLength} characters.");
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")

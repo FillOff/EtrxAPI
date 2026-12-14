@@ -13,5 +13,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder
             .HasIndex(u => u.Handle)
             .IsUnique();
+
+        builder
+            .HasIndex(u => u.DlId)
+            .IsUnique();
     }
 }

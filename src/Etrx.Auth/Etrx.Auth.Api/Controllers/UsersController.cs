@@ -1,6 +1,5 @@
 using Etrx.Auth.Api.Binding;
 using Etrx.Auth.Api.Extensions;
-using Etrx.Auth.Application.Dtos.Auth;
 using Etrx.Auth.Application.Dtos.Users;
 using Etrx.Auth.Application.Interfaces.Services;
 using Etrx.Auth.Domain.Enums;
@@ -13,21 +12,20 @@ namespace Etrx.Auth.Api.Controllers;
 [Route("api/auth/users")]
 public class UsersController : ControllerBase
 {
-    private readonly IAuthService _authService;
     private readonly IUserService _userService;
 
-    public UsersController(IAuthService authService, IUserService userService)
+    public UsersController(IUserService userService)
     {
-        _authService = authService;
         _userService = userService;
     }
 
-    [HttpPost]
-    [ProducesResponseType<AuthTokensResponseDto>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> RegisterAsync(RegisterUserRequestDto request, CancellationToken cancellationToken)
+    [Authorize]
+    [HttpGet("me")]
+    [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCurrentAsync([FromCurrentUser] CurrentUser currentUser, CancellationToken cancellationToken)
     {
-        var result = await _authService.RegisterUserAsync(request, cancellationToken);
-        return result.ToActionResult(this, StatusCodes.Status201Created);
+        var result = await _userService.GetUserAsync(currentUser.UserId, cancellationToken);
+        return result.ToActionResult(this);
     }
 
     [Authorize]

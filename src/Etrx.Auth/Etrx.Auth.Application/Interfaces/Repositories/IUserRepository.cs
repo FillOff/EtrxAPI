@@ -6,7 +6,9 @@ public interface IUserRepository : IBaseRepository<User>
 {
     Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<User>> GetAllOrderedByEmailAsync(CancellationToken cancellationToken);
+    Task<User?> GetWithExternalLoginsAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<User>> GetAllOrderedByNameAsync(CancellationToken cancellationToken);
 
     Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken);
 }

@@ -11,4 +11,6 @@ public interface IUsersRepository : IGenericRepository<User>
     Task<bool> DeleteByHandleAsync(string handle);
     Task<List<string>> GetHandlesAsync();
     Task<List<User>> GetWithSortAsync(SortingQueryParameters parameters);
+    Task<List<User>> GetStudentsForDlLinkAsync(CancellationToken cancellationToken);
+    Task<bool> SetDlIdAsync(Guid id, long dlId, CancellationToken cancellationToken);
 }

@@ -25,4 +25,28 @@ public static class ExternalServicesExtensions
 
         return services;
     }
+
+    public static IServiceCollection AddCoreApi(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<CoreApiOptions>()
+            .Bind(configuration.GetSection(CoreApiOptions.SectionName))
+            .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _),
+                "CoreApi:BaseUrl must be an absolute URL.")
+            .Validate(o => o.TimeoutSeconds is > 0 and <= 60, "CoreApi:TimeoutSeconds must be between 1 and 60.")
+            .ValidateOnStart();
+
+        services.AddHttpClient<ICoreApiService, CoreApiService>((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<CoreApiOptions>>().Value;
+
+            if (!string.IsNullOrWhiteSpace(options.BaseUrl))
+            {
+                client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+            }
+
+            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        });
+
+        return services;
+    }
 }
