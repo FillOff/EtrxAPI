@@ -10,8 +10,8 @@ public class LinkUserAccountRequestDtoValidator : AbstractValidator<LinkUserAcco
     {
         RuleFor(x => x.Handle)
             .NotEmpty().WithMessage("Handle can not be empty")
-            .MaximumLength(RequestLimits.MaxHandleLength)
-            .WithMessage($"Handle must not exceed {RequestLimits.MaxHandleLength} characters")
-            .Matches("^[A-Za-z0-9_.-]+$").WithMessage("Handle may contain only latin letters, digits, '_', '-' and '.'");
+            .Length(RequestLimits.CodeforcesHandleMinLength, RequestLimits.CodeforcesHandleMaxLength)
+            .WithMessage($"Handle must be {RequestLimits.CodeforcesHandleMinLength}-{RequestLimits.CodeforcesHandleMaxLength} characters long")
+            .Matches(RequestLimits.CodeforcesHandlePattern).WithMessage("Handle may contain only latin letters, digits, '_', '-' and '.'");
     }
 }

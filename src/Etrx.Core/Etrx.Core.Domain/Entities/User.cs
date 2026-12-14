@@ -3,6 +3,7 @@ namespace Etrx.Core.Domain.Entities;
 public class User : Entity
 {
     public string Handle { get; set; } = string.Empty;
+    public long? DlId { get; set; }
 
     public string Email { get; set; } = string.Empty;
     public string VkId { get; set; } = string.Empty;
