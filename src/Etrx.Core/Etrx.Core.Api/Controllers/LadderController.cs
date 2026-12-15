@@ -33,4 +33,9 @@ public class LadderController(ILadderRepository ladder, ICurrentUser currentUser
     public Task<LadderParticipantReport> GetParticipants([FromQuery] LadderQuery query,
         [FromQuery] bool exactTags, CancellationToken cancellationToken) =>
         ladder.GetParticipantsAsync(query, exactTags, cancellationToken);
+
+    [HttpGet("report")]
+    public Task<LadderReportResponse> GetReport([FromQuery] LadderQuery query,
+        [FromQuery] bool exactTags, CancellationToken cancellationToken) =>
+        ladder.GetReportAsync(query, exactTags, cancellationToken);
 }

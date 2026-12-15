@@ -36,12 +36,14 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
     private IQueryable<Problem> GetLevel(LadderQuery query)
     {
         var difficulty = ProblemExpressions.DifficultyExpression;
-        var problems = db.Problems.AsNoTracking().AsExpandable()
-            .Where(p => p.Contest.Division == query.Division);
+        var problems = db.Problems.AsNoTracking().AsExpandable();
+        if (!string.Equals(query.Division, LadderQuery.AllDivisions, StringComparison.OrdinalIgnoreCase))
+            problems = problems.Where(p => p.Contest.Division == query.Division);
         if (query.Difficulty.HasValue)
             problems = problems.Where(p => difficulty.Invoke(p) == query.Difficulty);
-        if (query.Rating.HasValue)
-            problems = problems.Where(p => p.Rating == query.Rating);
+        var ratings = query.Rating.Distinct().ToArray();
+        if (ratings.Length > 0)
+            problems = problems.Where(p => ratings.Contains(p.Rating));
         return problems;
     }
 
@@ -161,6 +163,140 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
         }).OrderByDescending(u => u.SolvedCount).ThenBy(u => u.Handle, StringComparer.Ordinal).ToArray();
         return new LadderParticipantReport(query.Division, query.Difficulty, query.Rating, tags,
             exactTags, totalProblems, participants);
+    }
+
+    public async Task<LadderReportResponse> GetReportAsync(LadderQuery query, bool exactTags,
+        CancellationToken cancellationToken)
+    {
+        var level = GetLevel(query);
+        var available = await level.SelectMany(p => p.Tags).GroupBy(t => t.Name)
+            .Select(g => new { Name = g.Key, Priority = g.Max(t => t.Priority) })
+            .OrderByDescending(t => t.Priority).ThenBy(t => t.Name)
+            .Select(t => new LadderTag(t.Name, t.Priority)).ToArrayAsync(cancellationToken);
+
+        var tags = query.Tags.Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var problems = tags.Length == 0
+            ? exactTags
+                ? level.Where(p => !p.Tags.Any())
+                : level.Where(p => false)
+            : level.Where(p => p.Tags.Count == tags.Length && p.Tags.All(t => tags.Contains(t.Name)));
+
+        var taskRows = await problems
+            .Select(p => new
+            {
+                p.ContestId,
+                p.Index,
+                p.Rating,
+                p.Contest.Gym,
+                p.Contest.Source,
+                Name = p.ProblemTranslations.OrderByDescending(t => t.LanguageCode == query.Lang)
+                    .ThenBy(t => t.LanguageCode).Select(t => t.Name).FirstOrDefault() ?? p.Index
+            })
+            .ToListAsync(cancellationToken);
+
+        var tasks = taskRows
+            .OrderBy(t => t.Rating)
+            .ThenBy(t => t.ContestId)
+            .ThenBy(t => t.Index, StringComparer.Ordinal)
+            .Select(t => new LadderReportTask(t.ContestId, t.Index, t.Name, t.Rating, t.Gym, t.Source))
+            .ToArray();
+
+        var keys = tasks.Select(t => (t.ContestId, t.Index)).ToHashSet();
+        var contestIds = tasks.Select(t => t.ContestId).Distinct().ToArray();
+        var submissionRows = contestIds.Length == 0
+            ? []
+            : await db.Submissions.AsNoTracking()
+                .Where(s => contestIds.Contains(s.ContestId))
+                .Select(s => new { s.UserId, s.ContestId, s.Index, s.Verdict })
+                .ToListAsync(cancellationToken);
+
+        var solvedByUser = new Dictionary<Guid, HashSet<(int, string)>>();
+        var failedByUser = new Dictionary<Guid, HashSet<(int, string)>>();
+        foreach (var submission in submissionRows)
+        {
+            var key = (submission.ContestId, submission.Index);
+            if (!keys.Contains(key)) continue;
+            if (submission.Verdict == Verdicts.Ok)
+            {
+                if (!solvedByUser.TryGetValue(submission.UserId, out var solved))
+                    solvedByUser[submission.UserId] = solved = [];
+                solved.Add(key);
+            }
+            else if (submission.Verdict is not null && ProblemStatuses.FailedVerdicts.Contains(submission.Verdict))
+            {
+                if (!failedByUser.TryGetValue(submission.UserId, out var failed))
+                    failedByUser[submission.UserId] = failed = [];
+                failed.Add(key);
+            }
+        }
+
+        var users = await db.Profiles.AsNoTracking()
+            .Select(u => new { u.Id, u.Handle, u.FirstName, u.LastName })
+            .ToArrayAsync(cancellationToken);
+
+        var rows = users.Select(user =>
+        {
+            var userSolved = solvedByUser.GetValueOrDefault(user.Id) ?? [];
+            var userFailed = failedByUser.GetValueOrDefault(user.Id) ?? [];
+            var cells = new string[tasks.Length];
+            var solvedCount = 0;
+            var failedCount = 0;
+            for (var i = 0; i < tasks.Length; i++)
+            {
+                var key = (tasks[i].ContestId, tasks[i].Index);
+                if (userSolved.Contains(key))
+                {
+                    cells[i] = ProblemStatuses.Solved;
+                    solvedCount++;
+                }
+                else if (userFailed.Contains(key))
+                {
+                    cells[i] = ProblemStatuses.Failed;
+                    failedCount++;
+                }
+                else
+                {
+                    cells[i] = ProblemStatuses.None;
+                }
+            }
+            return new LadderReportRow(user.Handle, user.FirstName, user.LastName, solvedCount, failedCount, cells);
+        }).ToArray();
+
+        Array.Sort(rows, (left, right) =>
+        {
+            var bySolved = right.SolvedCount.CompareTo(left.SolvedCount);
+            if (bySolved != 0) return bySolved;
+
+            // With the same number of solved problems, the harder solved set wins.
+            for (var i = tasks.Length - 1; i >= 0; i--)
+            {
+                var leftSolved = left.Cells[i] == ProblemStatuses.Solved;
+                var rightSolved = right.Cells[i] == ProblemStatuses.Solved;
+                if (leftSolved != rightSolved) return leftSolved ? -1 : 1;
+            }
+
+            var leftName = $"{left.LastName} {left.FirstName}".Trim();
+            var rightName = $"{right.LastName} {right.FirstName}".Trim();
+            var byName = string.Compare(leftName, rightName, StringComparison.OrdinalIgnoreCase);
+            return byName != 0
+                ? byName
+                : string.Compare(left.Handle, right.Handle, StringComparison.OrdinalIgnoreCase);
+        });
+
+        // Do not render columns nobody touched and rows without any solved/failed cell.
+        var activeColumns = Enumerable.Range(0, tasks.Length)
+            .Where(i => rows.Any(r => r.Cells[i] != ProblemStatuses.None))
+            .ToArray();
+        if (activeColumns.Length != tasks.Length)
+        {
+            tasks = activeColumns.Select(i => tasks[i]).ToArray();
+            rows = rows.Select(r => r with { Cells = activeColumns.Select(i => r.Cells[i]).ToArray() }).ToArray();
+        }
+        rows = rows.Where(r => r.SolvedCount > 0 || r.FailedCount > 0).ToArray();
+
+        return new LadderReportResponse(query.Division, query.Rating, query.Difficulty, tags,
+            exactTags, query.Lang, tasks.Length, available, tasks, rows);
     }
 
     public Task<List<LadderStatistic>> GetStatisticsAsync(LadderQuery query, CancellationToken cancellationToken)
