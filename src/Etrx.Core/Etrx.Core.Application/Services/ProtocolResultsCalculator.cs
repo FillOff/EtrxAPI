@@ -98,7 +98,9 @@ public static class ProtocolResultsCalculator
                 ContestId = f.ContestId,
                 Index = f.Index,
                 ProblemRating = f.ProblemRating,
-                ProblemName = f.ProblemName
+                ProblemName = f.ProblemName,
+                Gym = f.Gym,
+                Source = f.Source
             })
             .ToList();
     }

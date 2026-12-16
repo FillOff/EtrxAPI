@@ -11,6 +11,8 @@ public static class ExternalServicesExtensions
     {
         services.AddHttpClient<ICodeforcesProgressClient, CodeforcesProgressClient>(client =>
             client.Timeout = CodeforcesProgressTimeout);
+        services.AddHttpClient<ICodeforcesRatingChangesClient, CodeforcesRatingChangesClient>(client =>
+            client.Timeout = TimeSpan.FromSeconds(15));
 
         return services;
     }

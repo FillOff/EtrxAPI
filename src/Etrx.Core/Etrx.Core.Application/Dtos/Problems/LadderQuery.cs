@@ -34,8 +34,8 @@ public record LadderSolvedProblem(int ContestId, string Index, string Name, int 
     bool Gym, string Source, long FirstAcceptedAt);
 
 public record LadderReportTask(int ContestId, string Index, string Name, int Rating, bool Gym, string Source);
-public record LadderReportRow(string Handle, string FirstName, string LastName, int SolvedCount, int FailedCount,
-    string[] Cells);
+public record LadderReportRow(string Handle, string FirstName, string LastName, int Grade, int Rating, int SolvedCount, int FailedCount,
+    int TotalAttempts, string[] Cells, int[] AttemptCounts, ulong?[] SolvedSubmissionIds, ulong?[] FailedSubmissionIds);
 public record LadderReportResponse(string Division, int[] Rating, int? Difficulty, string[] Tags,
     bool ExactTags, string Lang, int TotalTasks, LadderTag[] AvailableTags,
     LadderReportTask[] Tasks, LadderReportRow[] Rows);

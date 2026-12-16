@@ -86,6 +86,7 @@ public class RanklistRowsRepository : GenericRepository<RanklistRow>, IRanklistR
                 City = city,
                 Organization = organization,
                 Grade = primaryUser?.Grade ?? 0,
+                Rating = primaryUser?.Rating ?? 0,
                 SolvedCount = ranklistRow.ProblemResults.Count(pr => pr.Points != 0)
             };
         }).AsQueryable();

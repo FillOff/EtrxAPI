@@ -34,6 +34,8 @@ public class ProblemsProfile : Profile
             .ForMember(dest => dest.SolvedCount, opt => opt.MapFrom(src => src.SolvedCount))
             .ForMember(dest => dest.Rank, opt => opt.MapFrom(src => ProblemExpressions.GetRank(src.Rating)))
             .ForMember(dest => dest.Division, opt => opt.MapFrom(src => src.Contest.Division))
+            .ForMember(dest => dest.Gym, opt => opt.MapFrom(src => src.Contest.Gym))
+            .ForMember(dest => dest.Source, opt => opt.MapFrom(src => src.Contest.Source))
             .ForMember(dest => dest.Tags, opt => opt.MapFrom(src => src.Tags.OrderByDescending(t => t.Priority).Select(t => t.Name)));
     }
 }
