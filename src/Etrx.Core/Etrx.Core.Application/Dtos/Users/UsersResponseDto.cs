@@ -7,4 +7,5 @@ public record class UsersResponseDto(
     string? LastName,
     string? Organization,
     string? City,
-    int? Grade);
+    int? Grade,
+    int Rating);

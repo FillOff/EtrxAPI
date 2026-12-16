@@ -7,4 +7,6 @@ public class ProtocolTaskDetailResponseDto
     public int ContestId { get; init; }
     public int? ProblemRating { get; init; }
     public string? ProblemName { get; init; }
+    public bool Gym { get; init; }
+    public string Source { get; init; } = string.Empty;
 }

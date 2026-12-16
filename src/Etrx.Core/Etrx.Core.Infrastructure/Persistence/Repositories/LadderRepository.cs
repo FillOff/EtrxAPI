@@ -208,62 +208,82 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
             ? []
             : await db.Submissions.AsNoTracking()
                 .Where(s => contestIds.Contains(s.ContestId))
-                .Select(s => new { s.UserId, s.ContestId, s.Index, s.Verdict })
+                .Select(s => new { s.UserId, s.ContestId, s.Index, s.Verdict, s.CreationTimeSeconds, s.SubmissionId })
                 .ToListAsync(cancellationToken);
 
-        var solvedByUser = new Dictionary<Guid, HashSet<(int, string)>>();
-        var failedByUser = new Dictionary<Guid, HashSet<(int, string)>>();
-        foreach (var submission in submissionRows)
+        var failedVerdicts = ProblemStatuses.FailedVerdicts.ToHashSet(StringComparer.Ordinal);
+        var attemptsByUserProblem = new Dictionary<(Guid UserId, int ContestId, string Index), ProblemAttempts>();
+        foreach (var group in submissionRows.Where(s => keys.Contains((s.ContestId, s.Index)))
+                     .GroupBy(s => (s.UserId, s.ContestId, s.Index)))
         {
-            var key = (submission.ContestId, submission.Index);
-            if (!keys.Contains(key)) continue;
-            if (submission.Verdict == Verdicts.Ok)
+            ulong? firstAcceptedId = null;
+            ulong? lastFailedId = null;
+            var failedBefore = 0;
+            var failedTotal = 0;
+            var attemptTotal = 0;
+            foreach (var submission in group.OrderBy(s => s.CreationTimeSeconds).ThenBy(s => s.SubmissionId))
             {
-                if (!solvedByUser.TryGetValue(submission.UserId, out var solved))
-                    solvedByUser[submission.UserId] = solved = [];
-                solved.Add(key);
+                if (submission.Verdict == Verdicts.Ok)
+                {
+                    attemptTotal++;
+                    firstAcceptedId ??= submission.SubmissionId;
+                }
+                else if (submission.Verdict is not null && failedVerdicts.Contains(submission.Verdict))
+                {
+                    attemptTotal++;
+                    failedTotal++;
+                    lastFailedId = submission.SubmissionId;
+                    if (firstAcceptedId is null) failedBefore++;
+                }
             }
-            else if (submission.Verdict is not null && ProblemStatuses.FailedVerdicts.Contains(submission.Verdict))
-            {
-                if (!failedByUser.TryGetValue(submission.UserId, out var failed))
-                    failedByUser[submission.UserId] = failed = [];
-                failed.Add(key);
-            }
+
+            if (firstAcceptedId is not null || failedTotal > 0)
+                attemptsByUserProblem[group.Key] = new ProblemAttempts(firstAcceptedId, lastFailedId, failedBefore, failedTotal, attemptTotal);
         }
 
         var users = await db.Profiles.AsNoTracking()
-            .Select(u => new { u.Id, u.Handle, u.FirstName, u.LastName })
+            .Select(u => new { u.Id, u.Handle, u.FirstName, u.LastName, u.Grade, u.Rating })
             .ToArrayAsync(cancellationToken);
 
-        var rows = users.Select(user =>
+        var rowData = users.Select(user =>
         {
-            var userSolved = solvedByUser.GetValueOrDefault(user.Id) ?? [];
-            var userFailed = failedByUser.GetValueOrDefault(user.Id) ?? [];
             var cells = new string[tasks.Length];
+            var attemptCounts = new int[tasks.Length];
+            var attemptTotals = new int[tasks.Length];
+            var solvedSubmissionIds = new ulong?[tasks.Length];
+            var failedSubmissionIds = new ulong?[tasks.Length];
             var solvedCount = 0;
             var failedCount = 0;
             for (var i = 0; i < tasks.Length; i++)
             {
-                var key = (tasks[i].ContestId, tasks[i].Index);
-                if (userSolved.Contains(key))
+                var key = (user.Id, tasks[i].ContestId, tasks[i].Index);
+                if (!attemptsByUserProblem.TryGetValue(key, out var attempts))
+                {
+                    cells[i] = ProblemStatuses.None;
+                    continue;
+                }
+
+                attemptTotals[i] = attempts.TotalAttempts;
+                if (attempts.FirstAcceptedId is { } acceptedId)
                 {
                     cells[i] = ProblemStatuses.Solved;
+                    attemptCounts[i] = attempts.FailedBefore;
+                    solvedSubmissionIds[i] = acceptedId;
                     solvedCount++;
-                }
-                else if (userFailed.Contains(key))
-                {
-                    cells[i] = ProblemStatuses.Failed;
-                    failedCount++;
                 }
                 else
                 {
-                    cells[i] = ProblemStatuses.None;
+                    cells[i] = ProblemStatuses.Failed;
+                    attemptCounts[i] = attempts.FailedCount;
+                    failedSubmissionIds[i] = attempts.LastFailedSubmissionId;
+                    failedCount++;
                 }
             }
-            return new LadderReportRow(user.Handle, user.FirstName, user.LastName, solvedCount, failedCount, cells);
+            return new ReportRow(user.Handle, user.FirstName, user.LastName, user.Grade, user.Rating, solvedCount, failedCount,
+                cells, attemptCounts, attemptTotals, solvedSubmissionIds, failedSubmissionIds);
         }).ToArray();
 
-        Array.Sort(rows, (left, right) =>
+        Array.Sort(rowData, (left, right) =>
         {
             var bySolved = right.SolvedCount.CompareTo(left.SolvedCount);
             if (bySolved != 0) return bySolved;
@@ -276,6 +296,12 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
                 if (leftSolved != rightSolved) return leftSolved ? -1 : 1;
             }
 
+            // On the same place fewer extra attempts (TotalAttempts - SolvedCount) go first.
+            var leftExtraAttempts = left.AttemptTotals.Sum() - left.SolvedCount;
+            var rightExtraAttempts = right.AttemptTotals.Sum() - right.SolvedCount;
+            var byExtraAttempts = leftExtraAttempts.CompareTo(rightExtraAttempts);
+            if (byExtraAttempts != 0) return byExtraAttempts;
+
             var leftName = $"{left.LastName} {left.FirstName}".Trim();
             var rightName = $"{right.LastName} {right.FirstName}".Trim();
             var byName = string.Compare(leftName, rightName, StringComparison.OrdinalIgnoreCase);
@@ -286,18 +312,35 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
 
         // Do not render columns nobody touched and rows without any solved/failed cell.
         var activeColumns = Enumerable.Range(0, tasks.Length)
-            .Where(i => rows.Any(r => r.Cells[i] != ProblemStatuses.None))
+            .Where(i => rowData.Any(r => r.Cells[i] != ProblemStatuses.None))
             .ToArray();
         if (activeColumns.Length != tasks.Length)
         {
             tasks = activeColumns.Select(i => tasks[i]).ToArray();
-            rows = rows.Select(r => r with { Cells = activeColumns.Select(i => r.Cells[i]).ToArray() }).ToArray();
+            rowData = rowData.Select(r => r with
+            {
+                Cells = activeColumns.Select(i => r.Cells[i]).ToArray(),
+                AttemptCounts = activeColumns.Select(i => r.AttemptCounts[i]).ToArray(),
+                AttemptTotals = activeColumns.Select(i => r.AttemptTotals[i]).ToArray(),
+                SolvedSubmissionIds = activeColumns.Select(i => r.SolvedSubmissionIds[i]).ToArray(),
+                FailedSubmissionIds = activeColumns.Select(i => r.FailedSubmissionIds[i]).ToArray()
+            }).ToArray();
         }
-        rows = rows.Where(r => r.SolvedCount > 0 || r.FailedCount > 0).ToArray();
+        rowData = rowData.Where(r => r.SolvedCount > 0 || r.FailedCount > 0).ToArray();
+        var rows = rowData.Select(r => new LadderReportRow(r.Handle, r.FirstName, r.LastName, r.Grade, r.Rating,
+            r.SolvedCount, r.FailedCount, r.AttemptTotals.Sum(), r.Cells, r.AttemptCounts, r.SolvedSubmissionIds,
+            r.FailedSubmissionIds)).ToArray();
 
         return new LadderReportResponse(query.Division, query.Rating, query.Difficulty, tags,
             exactTags, query.Lang, tasks.Length, available, tasks, rows);
     }
+
+    private sealed record ProblemAttempts(ulong? FirstAcceptedId, ulong? LastFailedSubmissionId, int FailedBefore,
+        int FailedCount, int TotalAttempts);
+
+    private sealed record ReportRow(string Handle, string FirstName, string LastName, int Grade, int Rating, int SolvedCount,
+        int FailedCount, string[] Cells, int[] AttemptCounts, int[] AttemptTotals, ulong?[] SolvedSubmissionIds,
+        ulong?[] FailedSubmissionIds);
 
     public Task<List<LadderStatistic>> GetStatisticsAsync(LadderQuery query, CancellationToken cancellationToken)
     {

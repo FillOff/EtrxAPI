@@ -57,11 +57,12 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
         }
 
         var groupedData = query
-            .GroupBy(s => new { s.User.Handle, s.User.LastName, s.User.FirstName })
+            .GroupBy(s => new { s.User.Handle, s.User.LastName, s.User.FirstName, s.User.Rating })
             .Select(g => new GetUsersProtocolsResponseDto
             {
                 Handle = g.Key.Handle,
                 UserName = g.Key.LastName + " " + g.Key.FirstName,
+                Rating = g.Key.Rating,
                 ContestsCount = g
                     .Select(s => s.ContestId)
                     .Distinct()
@@ -111,12 +112,15 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
                 ProblemName = problem == null ? null : problem.ProblemTranslations
                     .OrderByDescending(t => t.LanguageCode == "ru")
                     .ThenBy(t => t.LanguageCode)
-                    .Select(t => t.Name).FirstOrDefault()
+                    .Select(t => t.Name).FirstOrDefault(),
+                Gym = contest != null && contest.Gym,
+                Source = contest == null ? string.Empty : contest.Source
             };
 
         var rows = await query.Distinct().ToListAsync(cancellationToken);
         return rows.Select(r => new ProtocolResultFactDto(r.Handle, r.FirstName, r.LastName,
-            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division, r.ProblemRating, r.ProblemName)).ToList();
+            r.UserRating, r.ContestId, r.Index, r.ParticipantType, r.Division, r.ProblemRating, r.ProblemName,
+            r.Gym, r.Source)).ToList();
     }
 
     public async Task<List<ProtocolTagResultFactDto>> GetTagResultFactsAsync(
@@ -141,6 +145,7 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
         var problemDetails = await problems
             .Include(p => p.Tags)
             .Include(p => p.ProblemTranslations)
+            .Include(p => p.Contest)
             .ToListAsync(cancellationToken);
         if (problemDetails.Count == 0)
             return [];
@@ -154,6 +159,8 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
                     .ThenBy(t => t.Name, StringComparer.Ordinal)
                     .Select(t => t.Name)),
                 p.Rating,
+                Gym = p.Contest.Gym,
+                Source = p.Contest.Source,
                 Name = p.ProblemTranslations
                     .Where(t => !string.IsNullOrWhiteSpace(t.Name))
                     .OrderBy(t => t.LanguageCode == "ru" ? 0 : t.LanguageCode == "en" ? 1 : 2)
@@ -186,7 +193,7 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
             {
                 var problem = problemLookup[(r.ContestId, r.Index)];
                 return new ProtocolTagResultFactDto(r.Handle, r.Name, r.Rating, problem.Tag,
-                    r.ContestId, r.Index, problem.Rating, problem.Name);
+                    r.ContestId, r.Index, problem.Rating, problem.Name, problem.Gym, problem.Source);
             })
             .DistinctBy(r => (r.Handle, r.Tag, r.ContestId, r.Index))
             .ToList();
@@ -230,6 +237,56 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
             .OrderBy(s => s.Index)
             .ThenByDescending(s => s.CreationTimeSeconds)
             .ToListAsync();
+    }
+
+    public async Task<List<ProtocolTaskSubmissionDto>> GetUserTasksProtocolAsync(string handle,
+        IReadOnlyCollection<(int ContestId, string Index)> tasks, CancellationToken cancellationToken = default)
+    {
+        if (tasks is null || tasks.Count == 0)
+        {
+            return [];
+        }
+
+        var taskSet = tasks.ToHashSet();
+        var contestIds = tasks.Select(task => task.ContestId).Distinct().ToList();
+        var rows = await (
+            from submission in _dbSet.AsNoTracking()
+            join user in _context.Profiles.AsNoTracking() on submission.UserId equals user.Id
+            join contest in _context.Contests.AsNoTracking()
+                on submission.ContestId equals contest.ContestId into contests
+            from contest in contests.DefaultIfEmpty()
+            join problem in _context.Problems.AsNoTracking()
+                on new { submission.ContestId, submission.Index }
+                equals new { problem.ContestId, problem.Index } into problems
+            from problem in problems.DefaultIfEmpty()
+            where user.Handle == handle && contestIds.Contains(submission.ContestId)
+            select new
+            {
+                submission.SubmissionId,
+                submission.ContestId,
+                submission.Index,
+                submission.Verdict,
+                submission.CreationTimeSeconds,
+                submission.ParticipantType,
+                submission.ProgrammingLanguage,
+                Gym = contest != null && contest.Gym,
+                Source = contest == null ? string.Empty : contest.Source,
+                ProblemName = problem == null ? null : problem.ProblemTranslations
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Name))
+                    .OrderBy(t => t.LanguageCode == "ru" ? 0 : t.LanguageCode == "en" ? 1 : 2)
+                    .Select(t => t.Name).FirstOrDefault()
+            }).ToListAsync(cancellationToken);
+
+        return rows
+            .Where(row => taskSet.Contains((row.ContestId, row.Index)))
+            .OrderBy(row => row.CreationTimeSeconds)
+            .ThenBy(row => row.ContestId)
+            .ThenBy(row => row.Index, StringComparer.Ordinal)
+            .ThenBy(row => row.SubmissionId)
+            .Select(row => new ProtocolTaskSubmissionDto(row.SubmissionId, row.ContestId, row.Index,
+                row.ProblemName, row.Gym, row.Source, row.CreationTimeSeconds, row.ParticipantType,
+                row.ProgrammingLanguage, row.Verdict))
+            .ToList();
     }
 
     public async Task<List<Submission>> GetBySubmissionIdsAsync(List<ulong> submissionIds)
