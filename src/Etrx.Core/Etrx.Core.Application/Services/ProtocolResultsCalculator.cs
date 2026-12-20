@@ -5,7 +5,7 @@ namespace Etrx.Core.Application.Services;
 
 public static class ProtocolResultsCalculator
 {
-    public static readonly string[] Divisions = ["ALL", "Div1", "Div2", "Div3", "Div4"];
+    public static readonly string[] Divisions = ["ALL", "Div1", "Div2", "Div3", "Div4", "NONE"];
     public static readonly string[] Types =
     [ParticipantTypes.Contestant, ParticipantTypes.Virtual,
         ParticipantTypes.OutOfCompetition, ParticipantTypes.Practice];
@@ -38,6 +38,63 @@ public static class ProtocolResultsCalculator
             .ToList();
     }
 
+
+    public static ProtocolStandingsResponseDto Standings(IEnumerable<ProtocolStandingsFactDto> source, string division = "ALL")
+    {
+        var facts = source.Where(f => Types.Contains(f.ParticipantType)
+            && (division == "ALL"
+                || (division == "NONE" ? IsNoDivision(f.Division)
+                    : string.Equals(f.Division?.Trim(), division, StringComparison.OrdinalIgnoreCase))))
+            .OrderBy(f => f.CreationTimeSeconds).ThenBy(f => f.SubmissionId).ToList();
+        var tasks = facts.GroupBy(f => (f.ContestId, f.Index))
+            .Select(g => new ProtocolStandingsTaskDto(g.Key.ContestId, g.Key.Index,
+                g.Select(x => x.ProblemName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))))
+            .OrderBy(t => t.ContestId).ThenBy(t => t.Index, StringComparer.OrdinalIgnoreCase).ToList();
+        var taskIndexes = tasks.Select((task, index) => (Key: (task.ContestId, task.Index), index))
+            .ToDictionary(x => x.Key, x => x.index);
+
+        var calculated = facts.GroupBy(f => f.Handle, StringComparer.OrdinalIgnoreCase).Select(group =>
+        {
+            var user = group.First();
+            var byTask = group.GroupBy(f => (f.ContestId, f.Index)).ToDictionary(
+                g => g.Key, g => g.OrderBy(x => x.CreationTimeSeconds).ThenBy(x => x.SubmissionId).ToList());
+            var results = Enumerable.Range(0, tasks.Count)
+                .Select(_ => new ProtocolStandingsCellDto("", "empty", 0)).ToArray();
+            foreach (var pair in byTask)
+            {
+                var attempts = pair.Value;
+                var acceptedIndex = attempts.FindIndex(a => string.Equals(a.Verdict, Verdicts.Ok, StringComparison.OrdinalIgnoreCase));
+                var cell = acceptedIndex >= 0
+                    ? new ProtocolStandingsCellDto(acceptedIndex == 0 ? "+" : $"+{acceptedIndex}", "solved", attempts.Count)
+                    : new ProtocolStandingsCellDto($"-{attempts.Count}", "attempted", attempts.Count);
+                results[taskIndexes[pair.Key]] = cell;
+            }
+            var solved = byTask.Values.Count(attempts => attempts.Any(a =>
+                string.Equals(a.Verdict, Verdicts.Ok, StringComparison.OrdinalIgnoreCase)));
+            return new
+            {
+                user.Handle, Name = $"{user.LastName} {user.FirstName}".Trim(), user.Rating, user.Grade,
+                Solved = solved, TotalAttempts = group.Count(), Results = (IReadOnlyList<ProtocolStandingsCellDto>)results
+            };
+        }).OrderByDescending(r => r.Solved).ThenBy(r => r.TotalAttempts)
+          .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Handle, StringComparer.Ordinal).ToList();
+
+        var rows = new List<ProtocolStandingsRowDto>(calculated.Count);
+        var place = 0;
+        var previousSolved = -1;
+        var previousAttempts = -1;
+        for (var i = 0; i < calculated.Count; i++)
+        {
+            var row = calculated[i];
+            if (row.Solved != previousSolved || row.TotalAttempts != previousAttempts)
+                place = i + 1;
+            rows.Add(new ProtocolStandingsRowDto(place, row.Handle, row.Name, row.Rating,
+                row.Grade, row.Solved, row.TotalAttempts, row.Results));
+            previousSolved = row.Solved;
+            previousAttempts = row.TotalAttempts;
+        }
+        return new ProtocolStandingsResponseDto(tasks, rows);
+    }
 
     public static List<ProtocolUserMatrixResponseDto> UserMatrix(IEnumerable<ProtocolResultFactDto> facts)
     {
@@ -98,9 +155,7 @@ public static class ProtocolResultsCalculator
                 ContestId = f.ContestId,
                 Index = f.Index,
                 ProblemRating = f.ProblemRating,
-                ProblemName = f.ProblemName,
-                Gym = f.Gym,
-                Source = f.Source
+                ProblemName = f.ProblemName
             })
             .ToList();
     }
@@ -114,6 +169,12 @@ public static class ProtocolResultsCalculator
                 filtered.DistinctBy(f => (f.Handle, f.ContestId, f.Index)).Count(),
                 filtered.Select(f => f.Handle).Distinct().Count());
         })).ToList();
+    }
+
+    private static bool IsNoDivision(string? division)
+    {
+        var value = division?.Trim();
+        return string.IsNullOrEmpty(value) || value == "-" || value == "—";
     }
 
     private static IEnumerable<ProtocolResultFactDto> Filter(
