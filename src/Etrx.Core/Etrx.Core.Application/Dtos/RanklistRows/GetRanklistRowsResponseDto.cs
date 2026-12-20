@@ -9,6 +9,8 @@ public class GetRanklistRowsResponseDto
     public string City { get; set; } = string.Empty;
     public string Organization { get; set; } = string.Empty;
     public int Grade { get; set; }
+    public int Rating { get; set; }
+    public int? RatingDelta { get; set; }
     public int ContestId { get; set; }
     public string ParticipantType { get; set; } = string.Empty;
     public int Rank { get; set; }

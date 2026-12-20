@@ -18,4 +18,6 @@ public class ProblemResponseDto
     public int Difficulty { get; set; }
     public RankEnum? Rank { get; set; }
     public string? Division { get; set; } = string.Empty;
+    public bool Gym { get; set; }
+    public string Source { get; set; } = string.Empty;
 }

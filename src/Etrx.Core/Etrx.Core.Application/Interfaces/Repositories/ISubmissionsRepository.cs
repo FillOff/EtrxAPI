@@ -15,5 +15,7 @@ public interface ISubmissionsRepository : IGenericRepository<Submission>
         long unixFrom, long unixUntil, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<GetUserProtocolResponseDto>> GetUserProtocolAsync(string handle, long unixFrom, long unixTo);
     Task<List<Submission>> GetUserContestProtocolAsync(string handle, int contestId, long unixFrom, long unixTo);
+    Task<List<ProtocolTaskSubmissionDto>> GetUserTasksProtocolAsync(string handle,
+        IReadOnlyCollection<(int ContestId, string Index)> tasks, CancellationToken cancellationToken = default);
     Task<List<Submission>> GetBySubmissionIdsAsync(List<ulong> submissionIds);
 }
