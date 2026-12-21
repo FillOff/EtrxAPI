@@ -43,7 +43,6 @@ public class SubmissionsService : ISubmissionsService
         return ProtocolResultsCalculator.Results(facts, dto.Division, dto.ParticipantType);
     }
 
-
     public async Task<List<ProtocolUserMatrixResponseDto>> GetResultsMatrixAsync(
         GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
@@ -52,6 +51,16 @@ public class SubmissionsService : ISubmissionsService
         var facts = await _unitOfWork.Submissions.GetResultFactsAsync(
             range.From, range.Until, dto.ContestId, cancellationToken);
         return ProtocolResultsCalculator.UserMatrix(facts);
+    }
+
+    public async Task<ProtocolStandingsResponseDto> GetResultsStandingsAsync(
+        GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        var range = ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
+            dto.TYear, dto.TMonth, dto.TDay);
+        var facts = await _unitOfWork.Submissions.GetStandingsFactsAsync(
+            range.From, range.Until, dto.ContestId, cancellationToken);
+        return ProtocolResultsCalculator.Standings(facts, dto.Division);
     }
 
     public async Task<List<ProtocolUserTypeMatrixResponseDto>> GetResultsByTypeAsync(
@@ -77,8 +86,10 @@ public class SubmissionsService : ISubmissionsService
     public async Task<List<ProtocolTagMatrixRowDto>> GetResultsByTagsAsync(
         GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
-        var range = ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
-            dto.TYear, dto.TMonth, dto.TDay);
+        var range = dto.AllTime
+            ? (From: 0L, Until: 0L)
+            : ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
+                dto.TYear, dto.TMonth, dto.TDay);
         var facts = await _unitOfWork.Submissions.GetTagResultFactsAsync(
             range.From, range.Until, dto, cancellationToken);
         return facts.GroupBy(f => new { f.Handle, f.Name, f.Rating, f.Tag })
@@ -91,8 +102,10 @@ public class SubmissionsService : ISubmissionsService
     public async Task<List<ProtocolTagTaskDto>> GetResultsTagTasksAsync(
         string handle, string tag, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
-        var range = ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
-            dto.TYear, dto.TMonth, dto.TDay);
+        var range = dto.AllTime
+            ? (From: 0L, Until: 0L)
+            : ProtocolDateRange.ToUnix(dto.FYear, dto.FMonth, dto.FDay,
+                dto.TYear, dto.TMonth, dto.TDay);
         var tags = tag.Split(" + ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var facts = await _unitOfWork.Submissions.GetTagResultFactsAsync(
             range.From, range.Until, dto with { Tags = tags, ExactTags = true }, cancellationToken);

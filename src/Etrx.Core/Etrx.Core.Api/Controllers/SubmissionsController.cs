@@ -36,6 +36,13 @@ public class SubmissionsController : ControllerBase
         return Ok(await _submissionsService.GetResultsMatrixAsync(dto, cancellationToken));
     }
 
+    [HttpGet("results-standings")]
+    public async Task<IActionResult> GetResultsStandingsAsync(
+        [FromQuery] GetDivisionResultsRequestDto dto, CancellationToken cancellationToken)
+    {
+        return Ok(await _submissionsService.GetResultsStandingsAsync(dto, cancellationToken));
+    }
+
     [HttpGet("results-by-type")]
     public async Task<IActionResult> GetResultsByTypeAsync(
         [FromQuery] GetDivisionResultsRequestDto dto, CancellationToken cancellationToken)

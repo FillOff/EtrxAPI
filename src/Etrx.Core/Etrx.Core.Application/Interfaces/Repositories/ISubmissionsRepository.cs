@@ -5,11 +5,10 @@ namespace Etrx.Core.Application.Interfaces.Repositories;
 
 public interface ISubmissionsRepository : IGenericRepository<Submission>
 {
-    new Task<List<Submission>> GetAllAsync();
-    Task<List<Submission>> GetByContestIdAsync(int contestId);
-    Task<List<string>> GetUserParticipantTypesAsync(string handle);
     Task<List<GetUsersProtocolsResponseDto>> GetUsersProtocolAsync(long unixFrom, long unixTo, int? contestId);
     Task<List<ProtocolResultFactDto>> GetResultFactsAsync(
+        long unixFrom, long unixUntil, int? contestId, CancellationToken cancellationToken = default);
+    Task<List<ProtocolStandingsFactDto>> GetStandingsFactsAsync(
         long unixFrom, long unixUntil, int? contestId, CancellationToken cancellationToken = default);
     Task<List<ProtocolTagResultFactDto>> GetTagResultFactsAsync(
         long unixFrom, long unixUntil, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default);

@@ -25,6 +25,13 @@ public class LadderController(ILadderRepository ladder, ICurrentUser currentUser
     public Task<LadderResponse> Get([FromQuery] LadderQuery query, CancellationToken cancellationToken) =>
         ladder.GetLadderAsync(query, cancellationToken, currentUser.UserId);
 
+    [HttpGet("all-groups")]
+    public Task<LadderResponse> GetAllTagGroups(
+        [FromQuery] int groupOffset = 0,
+        [FromQuery] int? groupLimit = 8,
+        CancellationToken cancellationToken = default) =>
+        ladder.GetAllTagGroupsAsync(groupOffset, groupLimit, cancellationToken);
+
     [HttpGet("statistics")]
     public Task<List<LadderStatistic>> GetStatistics([FromQuery] LadderQuery query, CancellationToken cancellationToken) =>
         ladder.GetStatisticsAsync(query, cancellationToken);

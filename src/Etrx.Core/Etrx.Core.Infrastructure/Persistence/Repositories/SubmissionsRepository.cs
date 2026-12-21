@@ -47,8 +47,8 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
     {
         var query = _dbSet
             .AsNoTracking()
-            .Where(s => 
-                s.CreationTimeSeconds >= unixFrom && 
+            .Where(s =>
+                s.CreationTimeSeconds >= unixFrom &&
                 s.CreationTimeSeconds <= unixTo);
 
         if (contestId is not null)
@@ -123,6 +123,48 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
             r.Gym, r.Source)).ToList();
     }
 
+    public async Task<List<ProtocolStandingsFactDto>> GetStandingsFactsAsync(
+        long unixFrom, long unixUntil, int? contestId, CancellationToken cancellationToken = default)
+    {
+        var submissions = _context.Submissions.AsNoTracking().Where(s =>
+            s.CreationTimeSeconds >= unixFrom && s.CreationTimeSeconds < unixUntil &&
+            (s.ParticipantType == ParticipantTypes.Contestant ||
+             s.ParticipantType == ParticipantTypes.Virtual ||
+             s.ParticipantType == ParticipantTypes.OutOfCompetition ||
+             s.ParticipantType == ParticipantTypes.Practice));
+        if (contestId.HasValue)
+            submissions = submissions.Where(s => s.ContestId == contestId.Value);
+
+        var query =
+            from submission in submissions
+            join user in _context.Profiles.AsNoTracking() on submission.UserId equals user.Id
+            join contest in _context.Contests.AsNoTracking()
+                on submission.ContestId equals contest.ContestId into contests
+            from contest in contests.DefaultIfEmpty()
+            join problem in _context.Problems.AsNoTracking()
+                on new { submission.ContestId, submission.Index }
+                equals new { problem.ContestId, problem.Index } into problems
+            from problem in problems.DefaultIfEmpty()
+            select new
+            {
+                user.Handle, user.FirstName, user.LastName, Rating = user.Rating, user.Grade,
+                submission.ContestId, submission.Index, submission.CreationTimeSeconds,
+                submission.SubmissionId, submission.Verdict, submission.ParticipantType,
+                Division = contest == null ? null : contest.Division,
+                ProblemName = problem == null ? null : problem.ProblemTranslations
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Name))
+                    .OrderBy(t => t.LanguageCode == "ru" ? 0 : t.LanguageCode == "en" ? 1 : 2)
+                    .Select(t => t.Name).FirstOrDefault()
+            };
+
+        var rows = await query.OrderBy(r => r.CreationTimeSeconds)
+            .ThenBy(r => r.SubmissionId).ToListAsync(cancellationToken);
+        return rows.Select(r => new ProtocolStandingsFactDto(
+            r.Handle, r.FirstName, r.LastName, r.Rating, r.Grade, r.ContestId,
+            r.Index, r.ProblemName, r.CreationTimeSeconds, r.SubmissionId,
+            r.Verdict, r.ParticipantType, r.Division)).ToList();
+    }
+
     public async Task<List<ProtocolTagResultFactDto>> GetTagResultFactsAsync(
         long unixFrom, long unixUntil, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
@@ -167,9 +209,11 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
                     .Select(t => t.Name).FirstOrDefault()
             });
 
-        var submissions = _context.Submissions.AsNoTracking().Where(s =>
-            s.CreationTimeSeconds >= unixFrom && s.CreationTimeSeconds < unixUntil &&
-            s.Verdict == Verdicts.Ok);
+        var submissions = _context.Submissions.AsNoTracking()
+            .Where(s => s.Verdict == Verdicts.Ok);
+        if (!dto.AllTime)
+            submissions = submissions.Where(s =>
+                s.CreationTimeSeconds >= unixFrom && s.CreationTimeSeconds < unixUntil);
         if (dto.ContestId.HasValue)
             submissions = submissions.Where(s => s.ContestId == dto.ContestId.Value);
 
@@ -301,5 +345,4 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
             .Where(s => submissionIds.Contains(s.SubmissionId))
             .ToListAsync();
     }
-
 }

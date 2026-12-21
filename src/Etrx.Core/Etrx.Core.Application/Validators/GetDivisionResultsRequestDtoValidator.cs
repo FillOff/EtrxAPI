@@ -20,7 +20,7 @@ public class GetDivisionResultsRequestDtoValidator : AbstractValidator<GetDivisi
             catch (BadRequestException ex) { context.AddFailure("Dates", ex.Message); }
         });
         RuleFor(x => x.Division).Must(value => ProtocolResultsCalculator.Divisions.Contains(value))
-            .WithMessage("Допустимые дивизионы: ALL, Div1, Div2, Div3, Div4.");
+            .WithMessage("Допустимые значения: ALL, Div1, Div2, Div3, Div4, NONE.");
         RuleFor(x => x.ParticipantType).Must(value => value == ParticipantTypes.All
                 || ProtocolResultsCalculator.Types.Contains(value))
             .WithMessage("Некорректный тип участия.");

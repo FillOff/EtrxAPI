@@ -113,6 +113,82 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
             .ToArray(), groups.Length);
     }
 
+    public async Task<LadderResponse> GetAllTagGroupsAsync(
+        int groupOffset, int? groupLimit, CancellationToken cancellationToken)
+    {
+        var problemEntities = await db.Problems.AsNoTracking()
+            .Where(p => p.Tags.Any())
+            .Include(p => p.Tags)
+            .ToListAsync(cancellationToken);
+        var problems = problemEntities
+            .OrderByDescending(problem => problem.SolvedCount)
+            .ThenBy(problem => problem.ContestId)
+            .ThenBy(problem => problem.Index, StringComparer.Ordinal)
+            .Select(problem => new
+            {
+                problem.ContestId,
+                problem.Index,
+                Tags = problem.Tags.Select(tag => new LadderTag(tag.Name, tag.Priority)).ToArray()
+            })
+            .ToArray();
+
+        var priorityOrder = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["implementation"] = 38, ["math"] = 37, ["strings"] = 36,
+            ["matrices"] = 35, ["sortings"] = 34, ["brute force"] = 33,
+            ["geometry"] = 32, ["number theory"] = 31, ["bitmasks"] = 30,
+            ["chinese remainder theorem"] = 29, ["greedy"] = 28,
+            ["two pointers"] = 27, ["binary search"] = 26, ["ternary search"] = 25,
+            ["meet-in-the-middle"] = 24, ["dfs and similar"] = 23,
+            ["combinatorics"] = 22, ["divide and conquer"] = 21, ["dp"] = 20,
+            ["graphs"] = 19, ["shortest paths"] = 18, ["trees"] = 17,
+            ["dsu"] = 16, ["graph matchings"] = 15, ["flows"] = 14,
+            ["data structures"] = 13, ["string suffix structures"] = 12,
+            ["hashing"] = 11, ["probabilities"] = 10, ["games"] = 9,
+            ["*special"] = 8, ["constructive algorithms"] = 7, ["schedules"] = 6,
+            ["communication"] = 5, ["expression parsing"] = 4, ["fft"] = 3,
+            ["2-sat"] = 2, ["interactive"] = 1
+        };
+
+        var ranked = problems
+            .SelectMany(problem => problem.Tags)
+            .DistinctBy(tag => tag.Name)
+            .OrderByDescending(tag => priorityOrder.GetValueOrDefault(tag.Name, 0))
+            .ThenByDescending(tag => tag.Priority)
+            .ThenBy(tag => tag.Name, StringComparer.Ordinal)
+            .Select(tag => new LadderTag(tag.Name, priorityOrder.GetValueOrDefault(tag.Name, tag.Priority)))
+            .ToArray();
+
+        if (ranked.Length == 0)
+            return new LadderResponse([], [], 0);
+
+        var bits = ranked
+            .Select((tag, index) => (tag.Name, Bit: BigInteger.One << index))
+            .ToDictionary(item => item.Name, item => item.Bit, StringComparer.Ordinal);
+
+        var groups = problems
+            .GroupBy(problem => problem.Tags.Aggregate(
+                BigInteger.Zero,
+                (mask, tag) => mask | bits[tag.Name]))
+            .OrderBy(group => group.Key)
+            .ToArray();
+
+        var offset = Math.Max(0, groupOffset);
+        var limit = groupLimit is > 0 ? Math.Min(groupLimit.Value, 100) : 8;
+        var page = groups.Skip(offset).Take(limit).ToArray();
+
+        return new LadderResponse(
+            ranked,
+            page.Select(group => new LadderGroup(
+                ranked.Where(tag => (bits[tag.Name] & group.Key) != BigInteger.Zero)
+                    .Select(tag => tag.Name).ToArray(),
+                [],
+                group.Count(),
+                0,
+                0)).ToArray(),
+            groups.Length);
+    }
+
     public async Task<LadderParticipantReport> GetParticipantsAsync(LadderQuery query, bool exactTags,
         CancellationToken cancellationToken)
     {

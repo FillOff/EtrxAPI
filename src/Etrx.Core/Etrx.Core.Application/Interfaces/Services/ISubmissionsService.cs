@@ -7,6 +7,7 @@ public interface ISubmissionsService
     Task<List<GetUsersProtocolsResponseDto>> GetUsersProtocolAsync(GetUsersProtocolRequestDto dto);
     Task<List<DivisionResultResponseDto>> GetDivisionResultsAsync(GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<ProtocolUserMatrixResponseDto>> GetResultsMatrixAsync(GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
+    Task<ProtocolStandingsResponseDto> GetResultsStandingsAsync(GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<ProtocolUserTypeMatrixResponseDto>> GetResultsByTypeAsync(GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<ProtocolTaskDetailResponseDto>> GetResultsTasksAsync(string handle, GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<ProtocolTagMatrixRowDto>> GetResultsByTagsAsync(GetTagResultsRequestDto dto, CancellationToken cancellationToken = default);

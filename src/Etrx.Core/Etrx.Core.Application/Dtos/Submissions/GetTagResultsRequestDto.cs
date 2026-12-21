@@ -14,4 +14,5 @@ public sealed record GetTagResultsRequestDto
     public string[] Tags { get; init; } = [];
     public bool ExactTags { get; init; }
     public int? ContestId { get; init; }
+    public bool AllTime { get; init; }
 }
