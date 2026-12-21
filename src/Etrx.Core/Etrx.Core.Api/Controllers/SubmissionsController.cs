@@ -97,4 +97,13 @@ public class SubmissionsController : ControllerBase
     {
         return Ok(await _submissionsService.GetUserContestProtocolAsync(handle, contestId, dto));
     }
+
+    [HttpPost("{handle}/tasks")]
+    public async Task<IActionResult> GetUserTasksProtocolAsync(
+        [FromRoute] string handle,
+        [FromBody] GetUserTasksProtocolRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _submissionsService.GetUserTasksProtocolAsync(handle, request.Tasks, cancellationToken));
+    }
 }

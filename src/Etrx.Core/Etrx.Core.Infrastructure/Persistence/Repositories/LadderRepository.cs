@@ -40,7 +40,7 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
         if (!string.Equals(query.Division, LadderQuery.AllDivisions, StringComparison.OrdinalIgnoreCase))
             problems = problems.Where(p => p.Contest.Division == query.Division);
         if (query.Difficulty.HasValue)
-            problems = problems.Where(p => difficulty.Invoke(p) == query.Difficulty.Value); 
+            problems = problems.Where(p => difficulty.Invoke(p) == query.Difficulty);
         var ratings = query.Rating.Distinct().ToArray();
         if (ratings.Length > 0)
             problems = problems.Where(p => ratings.Contains(p.Rating));
@@ -116,9 +116,6 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
     public async Task<LadderResponse> GetAllTagGroupsAsync(
         int groupOffset, int? groupLimit, CancellationToken cancellationToken)
     {
-        // Load the same problem/tag source used by the ladder, but without a
-        // division/rating/difficulty filter. Group construction below mirrors
-        // GetLadderAsync's priority ordering and BigInteger bit-mask algorithm.
         var problemEntities = await db.Problems.AsNoTracking()
             .Where(p => p.Tags.Any())
             .Include(p => p.Tags)
@@ -135,8 +132,6 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
             })
             .ToArray();
 
-        // Results tag columns use the explicitly agreed Codeforces tag priority.
-        // Unknown/new tags remain after the configured list, ordered by stored priority.
         var priorityOrder = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["implementation"] = 38, ["math"] = 37, ["strings"] = 36,
@@ -188,7 +183,9 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
                 ranked.Where(tag => (bits[tag.Name] & group.Key) != BigInteger.Zero)
                     .Select(tag => tag.Name).ToArray(),
                 [],
-                group.Count())).ToArray(),
+                group.Count(),
+                0,
+                0)).ToArray(),
             groups.Length);
     }
 

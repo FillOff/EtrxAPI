@@ -1,5 +1,7 @@
 using AutoMapper;
+using Etrx.Core.Application.Constants;
 using Etrx.Core.Application.Dtos.Submissions;
+using Etrx.Core.Application.Exceptions.BadRequest;
 using Etrx.Core.Application.Exceptions.NotFound;
 using Etrx.Core.Application.Interfaces.Repositories.UnitOfWork;
 using Etrx.Core.Application.Interfaces.Services;
@@ -40,7 +42,6 @@ public class SubmissionsService : ISubmissionsService
             range.From, range.Until, dto.ContestId, cancellationToken);
         return ProtocolResultsCalculator.Results(facts, dto.Division, dto.ParticipantType);
     }
-
 
     public async Task<List<ProtocolUserMatrixResponseDto>> GetResultsMatrixAsync(
         GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default)
@@ -111,7 +112,7 @@ public class SubmissionsService : ISubmissionsService
         return facts.Where(f => string.Equals(f.Handle, handle, StringComparison.OrdinalIgnoreCase))
             .DistinctBy(f => (f.ContestId, f.Index))
             .OrderBy(f => f.ContestId).ThenBy(f => f.Index, StringComparer.OrdinalIgnoreCase)
-            .Select(f => new ProtocolTagTaskDto(f.ContestId, f.Index, f.ProblemRating, f.ProblemName)).ToList();
+            .Select(f => new ProtocolTagTaskDto(f.ContestId, f.Index, f.ProblemRating, f.ProblemName, f.Gym, f.Source)).ToList();
     }
 
     public async Task<List<ProtocolSummaryResponseDto>> GetResultsSummaryAsync(
@@ -156,5 +157,53 @@ public class SubmissionsService : ISubmissionsService
         var response = _mapper.Map<List<GetUserContestProtocolResponseDto>>(submissions);
 
         return response;
+    }
+
+    public async Task<List<ProtocolTaskSubmissionDto>> GetUserTasksProtocolAsync(string handle, string[] tasks,
+        CancellationToken cancellationToken = default)
+    {
+        _ = await _unitOfWork.Users.GetByHandleAsync(handle)
+            ?? throw new NotFoundException($"User {handle} not found");
+
+        if (tasks is null || tasks.Length == 0)
+        {
+            throw new BadRequestException("Tasks are required.");
+        }
+
+        if (tasks.Length > 2000)
+        {
+            throw new BadRequestException("Too many tasks.");
+        }
+
+        var parsedTasks = new List<(int ContestId, string Index)>(tasks.Length);
+        foreach (var task in tasks)
+        {
+            if (string.IsNullOrWhiteSpace(task))
+            {
+                continue;
+            }
+
+            var separator = task.IndexOf(':');
+            if (separator <= 0 || separator == task.Length - 1 ||
+                !int.TryParse(task.AsSpan(0, separator), out var contestId) || contestId <= 0)
+            {
+                throw new BadRequestException("Invalid task identifier.");
+            }
+
+            var index = task[(separator + 1)..].Trim();
+            if (index.Length == 0 || index.Length > RequestLimits.MaxProblemIndexLength)
+            {
+                throw new BadRequestException("Invalid task identifier.");
+            }
+
+            parsedTasks.Add((contestId, index));
+        }
+
+        if (parsedTasks.Count == 0)
+        {
+            throw new BadRequestException("Tasks are required.");
+        }
+
+        return await _unitOfWork.Submissions.GetUserTasksProtocolAsync(handle, parsedTasks, cancellationToken);
     }
 }

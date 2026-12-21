@@ -15,4 +15,6 @@ public interface ISubmissionsService
     Task<List<ProtocolSummaryResponseDto>> GetResultsSummaryAsync(GetDivisionResultsRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<GetUserProtocolResponseDto>> GetUserProtocolAsync(string handle, GetUserContestProtocolRequestDto dto);
     Task<List<GetUserContestProtocolResponseDto>> GetUserContestProtocolAsync(string handle, int contestId, GetUserContestProtocolRequestDto dto);
+    Task<List<ProtocolTaskSubmissionDto>> GetUserTasksProtocolAsync(string handle, string[] tasks,
+        CancellationToken cancellationToken = default);
 }

@@ -11,4 +11,5 @@ public interface ILadderRepository
     Task<LadderResponse> GetAllTagGroupsAsync(int groupOffset, int? groupLimit, CancellationToken cancellationToken);
     Task<List<LadderStatistic>> GetStatisticsAsync(LadderQuery query, CancellationToken cancellationToken);
     Task<LadderParticipantReport> GetParticipantsAsync(LadderQuery query, bool exactTags, CancellationToken cancellationToken);
+    Task<LadderReportResponse> GetReportAsync(LadderQuery query, bool exactTags, CancellationToken cancellationToken);
 }
