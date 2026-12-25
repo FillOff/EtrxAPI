@@ -60,9 +60,12 @@ services:
     env_file: .env
     environment:
       ConnectionStrings__CoreDatabase: "Host=etrx-core-db;Port=5432;Database=${POSTGRES_CORE_DB:?set POSTGRES_CORE_DB in .env};Username=${POSTGRES_CORE_USER:?set POSTGRES_CORE_USER in .env};Password=${POSTGRES_CORE_PASSWORD:?set POSTGRES_CORE_PASSWORD in .env}"
+      CodeforcesSource__BaseUrl: "http://etrx-cf-source:8080/"
     depends_on:
       etrx-core-db:
         condition: service_healthy
+      etrx-cf-source:
+        condition: service_started
     restart: unless-stopped
     networks:
       - etrx-network
@@ -121,6 +124,19 @@ services:
     networks:
       - etrx-network
 
+  etrx-cf-source:
+    container_name: etrx-cf-source
+    build:
+      context: ./brokers/cf-source
+    environment:
+      CODEFORCES_LOGIN: ${Codeforces__Login:-dl_gsu_by_etr}
+      CODEFORCES_PASSWORD: ${Codeforces__Password:-12345}
+    volumes:
+      - etrx_cf_source_data:/data
+    restart: unless-stopped
+    networks:
+      - etrx-network
+
   etrx-redis:
     container_name: etrx-redis
     image: redis:7-alpine
@@ -137,6 +153,7 @@ services:
 volumes:
   etrx_auth_pgdata:
   etrx_core_pgdata:
+  etrx_cf_source_data:
 
 networks:
   etrx-network:

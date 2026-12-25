@@ -11,6 +11,7 @@ public sealed class LadderQuery
     [Range(1, int.MaxValue)] public int? Difficulty { get; init; }
     public int[] Rating { get; init; } = [];
     public string[] Tags { get; init; } = [];
+    public bool OnlyTags { get; init; } = true;
     public string Lang { get; init; } = Languages.Ru;
     [Range(0, int.MaxValue)] public int GroupOffset { get; init; }
     [Range(1, 1_000_000)] public int? GroupLimit { get; init; }

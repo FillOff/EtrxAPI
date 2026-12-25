@@ -1,4 +1,5 @@
 using Etrx.Core.Application.Dtos.Submissions;
+using Etrx.Core.Application.Interfaces.Api;
 using Etrx.Core.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,10 +10,30 @@ namespace Etrx.Core.Api.Controllers;
 public class SubmissionsController : ControllerBase
 {
     private readonly ISubmissionsService _submissionsService;
+    private readonly ICodeforcesSourceClient _sourceClient;
 
-    public SubmissionsController(ISubmissionsService submissionsService)
+    public SubmissionsController(ISubmissionsService submissionsService, ICodeforcesSourceClient sourceClient)
     {
         _submissionsService = submissionsService;
+        _sourceClient = sourceClient;
+    }
+
+    [HttpGet("{submissionId:ulong}/source")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetSubmissionSourceAsync(
+        [FromRoute] ulong submissionId,
+        [FromQuery] int contestId,
+        [FromQuery] bool gym,
+        [FromQuery] string? source,
+        CancellationToken cancellationToken)
+    {
+        if (contestId <= 0 || submissionId == 0)
+            return BadRequest(new { message = "contestId and submissionId must be positive." });
+
+        var result = await _sourceClient.GetSourceAsync(contestId, submissionId, gym, source, cancellationToken);
+        return result is null
+            ? NotFound(new { message = "Solution source is not available." })
+            : Ok(result);
     }
 
     [HttpGet]

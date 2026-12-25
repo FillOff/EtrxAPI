@@ -51,6 +51,14 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
         tags.Length == 0 ? problems : problems.Where(p =>
             p.Tags.Any() && p.Tags.All(t => tags.Contains(t.Name)));
 
+    private static IQueryable<Problem> SelectAnyTags(IQueryable<Problem> problems, string[] tags)
+    {
+        var query = problems;
+        foreach (var tag in tags)
+            query = query.Where(p => p.Tags.Any(t => t.Name == tag));
+        return query;
+    }
+
     public async Task<LadderResponse> GetLadderAsync(LadderQuery query, CancellationToken cancellationToken, Guid? userId = null)
     {
         var level = GetLevel(query);
@@ -59,7 +67,8 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
             .OrderByDescending(t => t.Priority).ThenBy(t => t.Name)
             .Select(t => new LadderTag(t.Name, t.Priority)).ToArrayAsync(cancellationToken);
 
-        var rows = await SelectTags(level, query.Tags)
+        var selectedProblems = query.OnlyTags ? SelectTags(level, query.Tags) : SelectAnyTags(level, query.Tags);
+        var rows = await selectedProblems
             .OrderByDescending(p => p.SolvedCount).ThenBy(p => p.ContestId).ThenBy(p => p.Index)
             .Select(p => new
             {
@@ -256,7 +265,9 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
             ? exactTags
                 ? level.Where(p => !p.Tags.Any())
                 : level.Where(p => false)
-            : level.Where(p => p.Tags.Count == tags.Length && p.Tags.All(t => tags.Contains(t.Name)));
+            : exactTags || query.OnlyTags
+                ? level.Where(p => p.Tags.Count == tags.Length && p.Tags.All(t => tags.Contains(t.Name)))
+                : SelectAnyTags(level, tags);
 
         var taskRows = await problems
             .Select(p => new
@@ -420,7 +431,8 @@ public sealed class LadderRepository(ApplicationDbContext db) : ILadderRepositor
 
     public Task<List<LadderStatistic>> GetStatisticsAsync(LadderQuery query, CancellationToken cancellationToken)
     {
-        var problems = SelectTags(GetLevel(query), query.Tags);
+        var level = GetLevel(query);
+        var problems = query.OnlyTags ? SelectTags(level, query.Tags) : SelectAnyTags(level, query.Tags);
         var submissions = from s in db.Submissions
                           join p in problems on new { s.ContestId, s.Index } equals new { p.ContestId, p.Index }
                           select new { s.User.Handle, s.ContestId, s.Index, s.Verdict, s.CreationTimeSeconds };

@@ -10,7 +10,7 @@ builder.Services
     .AddPresentation()
     .AddPersistence(builder.Configuration)
     .AddApplication()
-    .AddExternalServices();
+    .AddExternalServices(builder.Configuration);
 
 var app = builder.Build();
 

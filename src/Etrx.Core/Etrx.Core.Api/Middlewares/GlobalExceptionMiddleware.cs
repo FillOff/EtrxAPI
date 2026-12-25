@@ -35,6 +35,7 @@ public class GlobalExceptionMiddleware
                 NotFoundException => StatusCodes.Status404NotFound,
                 ConflictException => StatusCodes.Status409Conflict,
                 TooManyRequestsException => StatusCodes.Status429TooManyRequests,
+                ServiceUnavailableException => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status500InternalServerError
             };
             if (statusCode >= StatusCodes.Status500InternalServerError)
