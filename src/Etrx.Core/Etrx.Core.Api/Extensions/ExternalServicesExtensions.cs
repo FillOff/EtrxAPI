@@ -13,12 +13,6 @@ public static class ExternalServicesExtensions
             client.Timeout = CodeforcesProgressTimeout);
         services.AddHttpClient<ICodeforcesRatingChangesClient, CodeforcesRatingChangesClient>(client =>
             client.Timeout = TimeSpan.FromSeconds(15));
-        services.AddHttpClient<ICodeforcesSourceClient, CodeforcesSourceClient>(client =>
-        {
-            var baseUrl = configuration["CodeforcesSource:BaseUrl"] ?? "http://localhost:8765/";
-            client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
-            client.Timeout = TimeSpan.FromSeconds(240);
-        });
 
         return services;
     }
