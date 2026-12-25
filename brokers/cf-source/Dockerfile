@@ -2,7 +2,8 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    DISPLAY=:99
 
 WORKDIR /app
 
@@ -15,8 +16,13 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
-COPY broker.py refresh_cookies.py ./
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tini \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY broker.py refresh_cookies.py entrypoint.py ./
 
 EXPOSE 8080
 
-CMD ["xvfb-run", "-a", "python", "broker.py"]
+ENTRYPOINT ["tini", "--"]
+CMD ["python", "entrypoint.py"]
