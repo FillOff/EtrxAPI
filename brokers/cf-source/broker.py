@@ -9,7 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit
 
 from curl_cffi import requests
 
@@ -33,6 +33,29 @@ _title_re = re.compile(r'<title>(.*?)</title>', re.S)
 _tag_re = re.compile(r'<[^>]+>')
 
 _refresh_lock = threading.Lock()
+
+
+def get_proxy_url():
+    raw = (os.environ.get('CODEFORCES_PROXY')
+           or os.environ.get('HTTPS_PROXY')
+           or os.environ.get('https_proxy')
+           or os.environ.get('HTTP_PROXY')
+           or os.environ.get('http_proxy')
+           or '').strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    if not parts.hostname:
+        return None
+    scheme = parts.scheme or 'http'
+    auth = ''
+    if parts.username:
+        auth = quote(unquote(parts.username), safe='')
+        if parts.password:
+            auth += ':' + quote(unquote(parts.password), safe='')
+        auth += '@'
+    port = f':{parts.port}' if parts.port else ''
+    return f'{scheme}://{auth}{parts.hostname}{port}'
 
 
 def load_state():
@@ -96,6 +119,10 @@ def parse_source(page_html):
 
 
 def fetch_once(url, cookies, user_agent, is_ioi):
+    proxy_url = get_proxy_url()
+    kwargs = {}
+    if proxy_url:
+        kwargs['proxies'] = {'http': proxy_url, 'https': proxy_url}
     r = requests.get(
         url,
         impersonate='chrome131',
@@ -107,6 +134,7 @@ def fetch_once(url, cookies, user_agent, is_ioi):
         },
         allow_redirects=True,
         timeout=35,
+        **kwargs,
     )
     if r.status_code == 200 and not is_challenge(r.text):
         parsed = parse_source(r.text)

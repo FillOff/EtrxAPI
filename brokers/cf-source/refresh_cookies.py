@@ -7,11 +7,36 @@ import os
 import sys
 import tempfile
 import time
+from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import sync_playwright
 
 MAIN_URL = 'https://codeforces.com/enter'
 IOI_URL = 'https://ioi.contest.codeforces.com/enter'
+
+
+def get_proxy_config():
+    raw = (os.environ.get('CODEFORCES_PROXY')
+           or os.environ.get('HTTPS_PROXY')
+           or os.environ.get('https_proxy')
+           or os.environ.get('HTTP_PROXY')
+           or os.environ.get('http_proxy')
+           or '').strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    if not parts.hostname:
+        return None
+    scheme = parts.scheme or 'http'
+    server = f'{scheme}://{parts.hostname}'
+    if parts.port:
+        server += f':{parts.port}'
+    config = {'server': server}
+    if parts.username:
+        config['username'] = unquote(parts.username)
+    if parts.password:
+        config['password'] = unquote(parts.password)
+    return config
 
 
 def try_click_turnstile(page):
@@ -86,6 +111,10 @@ def main():
     )
     if executable:
         kwargs['executable_path'] = executable
+    proxy = get_proxy_config()
+    if proxy:
+        kwargs['proxy'] = proxy
+        print(f'Using proxy {proxy["server"]} for browser login', flush=True)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(**kwargs)

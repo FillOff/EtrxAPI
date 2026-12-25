@@ -131,6 +131,11 @@ services:
     environment:
       CODEFORCES_LOGIN: ${Codeforces__Login:-dl_gsu_by_etr}
       CODEFORCES_PASSWORD: ${Codeforces__Password:-12345}
+      CODEFORCES_PROXY: ${CODEFORCES_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      https_proxy: ${HTTPS_PROXY:-}
+      http_proxy: ${HTTP_PROXY:-}
     volumes:
       - etrx_cf_source_data:/data
     restart: unless-stopped
