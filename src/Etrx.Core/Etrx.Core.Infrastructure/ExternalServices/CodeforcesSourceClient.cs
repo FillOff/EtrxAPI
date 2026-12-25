@@ -26,7 +26,7 @@ public sealed class CodeforcesSourceClient(HttpClient httpClient) : ICodeforcesS
             if (!response.IsSuccessStatusCode)
                 throw new ServiceUnavailableException("Solution source service is temporarily unavailable.");
 
-            var result = await response.Content.GetFromJsonAsync<CodeforcesSourceResponseDto>(cancellationToken);
+            var result = await response.Content.ReadFromJsonAsync<CodeforcesSourceResponseDto>(cancellationToken);
             return string.IsNullOrWhiteSpace(result?.Source) ? null : result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
