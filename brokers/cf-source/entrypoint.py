@@ -8,6 +8,13 @@ SOCKET_PATH = '/tmp/.X11-unix/X99'
 
 
 def main():
+    # A previous container run may leave a stale Xvfb lock/socket in the writable layer.
+    for stale in (SOCKET_PATH, '/tmp/.X99-lock', '/tmp/.X11-unix/X99'):
+        try:
+            os.remove(stale)
+        except FileNotFoundError:
+            pass
+
     xvfb = subprocess.Popen([
         'Xvfb', DISPLAY,
         '-screen', '0', '1280x1024x24',
