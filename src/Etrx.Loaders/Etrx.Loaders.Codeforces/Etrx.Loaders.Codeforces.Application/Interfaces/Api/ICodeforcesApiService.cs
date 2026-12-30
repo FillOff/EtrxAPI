@@ -9,6 +9,6 @@ public interface ICodeforcesApiService
     Task<List<CodeforcesContest>> GetCodeforcesContestsAsync(bool gym, string lang);
     Task<List<CodeforcesSubmission>> GetCodeforcesSubmissionsAsync(string handle);
     Task<List<CodeforcesSubmission>> GetCodeforcesContestSubmissionsAsync(string handle, int contestId);
-    Task<List<string>> GetCodeforcesContestUsersAsync(List<string> handles, int contestId, bool isGym);
-    Task<CodeforcesContestStanding> GetCodeforcesRanklistRowsAsync(List<string> handles, int contestId, bool isGym);
+    Task<List<string>> GetCodeforcesContestUsersAsync(List<string> handles, int contestId, bool isGym, IReadOnlyDictionary<string, string>? aliases = null);
+    Task<CodeforcesContestStanding> GetCodeforcesRanklistRowsAsync(List<string> handles, int contestId, bool isGym, IReadOnlyDictionary<string, string>? aliases = null);
 }

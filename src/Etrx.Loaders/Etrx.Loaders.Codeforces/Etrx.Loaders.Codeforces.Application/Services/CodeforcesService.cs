@@ -24,23 +24,27 @@ public class CodeforcesService : ICodeforcesService
 
     public async Task PostUserFromDlCodeforcesAsync(DlUser dlUser, CodeforcesUser cfUser)
     {
-        var existedUser = await _unitOfWork.Users.GetByHandleAsync(cfUser.Handle);
-
-        User userEntity;
-
-        if (existedUser is not null)
+        // dlUser.Handle is the requested handle; cfUser.Handle is the current one.
+        // Resolve against BOTH, before creating a new Core user.
+        var existing = await _unitOfWork.Users.ReconcileCodeforcesHandlesAsync(
+            cfUser.Handle, cfUser.RegistrationTimeSeconds, [dlUser.Handle]);
+        if (existing is null && (await _unitOfWork.Users.GetAllAsync()).Any(u =>
+                u.RegistrationTimeSeconds > 0 && u.RegistrationTimeSeconds == cfUser.RegistrationTimeSeconds))
         {
-            userEntity = existedUser;
-            _mapper.Map(cfUser, userEntity);
-            _mapper.Map(dlUser, userEntity);
+            // The timestamp is not a unique identifier. Defer an ambiguous new record
+            // instead of guessing or creating another possible duplicate.
+            throw new InvalidOperationException($"Possible unresolved CF identity {cfUser.Handle}; verify historic handles.");
         }
-        else
-        {
-            userEntity = _mapper.Map<User>(cfUser);
-            _mapper.Map(dlUser, userEntity);
-        }
-
+        var userEntity = existing ?? _mapper.Map<User>(cfUser);
+        _mapper.Map(cfUser, userEntity);
+        _mapper.Map(dlUser, userEntity);
         await _unitOfWork.Users.InsertOrUpdateAsync([userEntity]);
+
+        // The first lookup may have found no row at all. Record the verified alias
+        // once its new Core ID exists.
+        if (existing is null && !string.Equals(dlUser.Handle, cfUser.Handle, StringComparison.OrdinalIgnoreCase))
+            await _unitOfWork.Users.ReconcileCodeforcesHandlesAsync(
+                cfUser.Handle, cfUser.RegistrationTimeSeconds, [dlUser.Handle]);
     }
 
     public async Task PostProblemsFromCodeforcesAsync(List<CodeforcesProblem> problems, List<CodeforcesProblemStatistics> problemStatistics, string languageCode)
@@ -221,16 +225,25 @@ public class CodeforcesService : ICodeforcesService
         await _unitOfWork.Submissions.InsertOrUpdateAsync(submissionsToUpsert);
     }
 
+    private static (string Members, string Type) RanklistMemberKey(string handle,
+        IEnumerable<string> members, string participantType)
+    {
+        var normalized = members.DefaultIfEmpty(handle).Select(h => h.ToLowerInvariant())
+            .OrderBy(h => h, StringComparer.Ordinal);
+        return (string.Join(";", normalized), participantType);
+    }
+
     public async Task PostRanklistRowsFromCodeforcesAsync(CodeforcesContestStanding contestStanding)
     {
         var contestId = contestStanding.Contest.ContestId;
         var problemIndexes = contestStanding.Problems.Select(p => p.Index).ToList();
 
         var existingRows = await _unitOfWork.RanklistRows.GetByContestIdAsync(contestId);
-        var legacyRowsDict = existingRows
-            .GroupBy(rr => (rr.Handle, rr.ParticipantType))
-            .ToDictionary(group => group.Key, group => group.First());
-
+        // Participant IDs remain valid after nickname changes. Do not match
+        // different parties merely because their first member has the same handle.
+        var partyRows = existingRows.Where(rr => rr.PartyId > 0)
+            .ToDictionary(rr => (rr.PartyId!.Value, rr.ParticipantType));
+        var memberRows = existingRows.ToLookup(rr => RanklistMemberKey(rr.Handle, rr.MemberHandles, rr.ParticipantType));
         var existingRowGuids = existingRows.Select(rr => rr.Id).ToList();
         var existingProblemResults = await _unitOfWork.ProblemResults.GetByRanklistRowIdsAsync(existingRowGuids);
 
@@ -247,13 +260,25 @@ public class CodeforcesService : ICodeforcesService
             Guid ranklistRowId;
             RanklistRow ranklistRowEntity;
 
-            var legacyKey = (handle, row.Party.ParticipantType);
-
-            if (legacyRowsDict.TryGetValue(legacyKey, out var existingRow))
+            RanklistRow? existingRow = null;
+            if (row.Party.ParticipantId > 0)
+                partyRows.TryGetValue((row.Party.ParticipantId, row.Party.ParticipantType), out existingRow);
+            if (existingRow is null)
+            {
+                var key = RanklistMemberKey(handle, row.Party.Members.Select(m => m.Handle), row.Party.ParticipantType);
+                var candidates = memberRows[key].Where(rr => row.Party.ParticipantId <= 0 || rr.PartyId is null or <= 0).ToList();
+                if (candidates.Count > 1)
+                    throw new InvalidOperationException("Ambiguous legacy ranklist party; retaining existing history.");
+                existingRow = candidates.SingleOrDefault();
+            }
+            if (existingRow is not null)
             {
                 ranklistRowEntity = existingRow;
                 ranklistRowId = existingRow.Id;
+                var savedPartyId = existingRow.PartyId;
                 _mapper.Map(row, ranklistRowEntity);
+                if (row.Party.ParticipantId <= 0)
+                    ranklistRowEntity.PartyId = savedPartyId;
             }
             else
             {

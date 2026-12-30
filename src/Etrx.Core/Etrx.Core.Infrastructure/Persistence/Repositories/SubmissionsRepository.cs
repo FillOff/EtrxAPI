@@ -169,12 +169,14 @@ public class SubmissionsRepository : GenericRepository<Submission>, ISubmissions
         long unixFrom, long unixUntil, GetTagResultsRequestDto dto, CancellationToken cancellationToken = default)
     {
         var selectedTags = dto.Tags.Distinct(StringComparer.Ordinal).ToArray();
-        if (string.IsNullOrWhiteSpace(dto.Division) || selectedTags.Length == 0)
+        if (selectedTags.Length == 0)
             return [];
 
         var difficulty = ProblemExpressions.DifficultyExpression;
-        var problems = _context.Problems.AsNoTracking().AsExpandable()
-            .Where(p => p.Contest.Division == dto.Division);
+        var problems = _context.Problems.AsNoTracking().AsExpandable();
+        if (!string.IsNullOrWhiteSpace(dto.Division) &&
+            !string.Equals(dto.Division, "ALL", StringComparison.OrdinalIgnoreCase))
+            problems = problems.Where(p => p.Contest.Division == dto.Division);
         if (dto.Rating.HasValue)
             problems = problems.Where(p => p.Rating == dto.Rating.Value);
         if (dto.Difficulty.HasValue)

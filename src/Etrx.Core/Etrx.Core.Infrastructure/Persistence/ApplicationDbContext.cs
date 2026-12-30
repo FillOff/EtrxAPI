@@ -15,6 +15,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Contest> Contests { get; set; }
     public DbSet<ContestTranslation> ContestTranslations { get; set; }
     public DbSet<User> Profiles { get; set; }
+    public DbSet<UserHandleAlias> UserHandleAliases { get; set; }
     public DbSet<Submission> Submissions { get; set; }
     public DbSet<RanklistRow> RanklistRows { get; set; }
     public DbSet<ProblemResult> ProblemResults { get; set; }

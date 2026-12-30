@@ -2,7 +2,7 @@ namespace Etrx.Auth.Application.Constants;
 
 public static class AuthLimits
 {
-    public const int EmailMaxLength = 20;
+    public const int EmailMaxLength = 40;
     public const int LoginEmailMaxLength = 256;
     public const int UsernameMaxLength = 64;
     public const int NameMaxLength = 20;
