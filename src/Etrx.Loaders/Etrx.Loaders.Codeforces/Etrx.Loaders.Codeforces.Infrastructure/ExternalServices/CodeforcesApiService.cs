@@ -24,7 +24,7 @@ public class CodeforcesApiService : ApiService, ICodeforcesApiService
     public async Task<List<CodeforcesUser>> GetCodeforcesUsersAsync(string handlesString)
     {
         var result = await HandleRequestAsync<List<CodeforcesUser>>(
-            $"https://codeforces.com/api/user.info?handles={handlesString}&lang=ru&checkHistoricHandles=true");
+            $"https://codeforces.com/api/user.info?handles={Uri.EscapeDataString(handlesString)}&lang=ru&checkHistoricHandles=true");
 
         return result;
     }
@@ -64,9 +64,9 @@ public class CodeforcesApiService : ApiService, ICodeforcesApiService
         return result;
     }
 
-    public async Task<List<string>> GetCodeforcesContestUsersAsync(List<string> handles, int contestId, bool isGym)
+    public async Task<List<string>> GetCodeforcesContestUsersAsync(List<string> handles, int contestId, bool isGym, IReadOnlyDictionary<string, string>? aliases = null)
     {
-        var result = await GetCodeforcesRanklistRowsAsync(handles, contestId, isGym);
+        var result = await GetCodeforcesRanklistRowsAsync(handles, contestId, isGym, aliases);
         var searchSet = new HashSet<string>(handles, StringComparer.OrdinalIgnoreCase);
 
         return result.Rows
@@ -77,7 +77,7 @@ public class CodeforcesApiService : ApiService, ICodeforcesApiService
             .ToList();
     }
 
-    public async Task<CodeforcesContestStanding> GetCodeforcesRanklistRowsAsync(List<string> handles, int contestId, bool isGym)
+    public async Task<CodeforcesContestStanding> GetCodeforcesRanklistRowsAsync(List<string> handles, int contestId, bool isGym, IReadOnlyDictionary<string, string>? aliases = null)
     {
         CodeforcesContestStanding result;
         var searchSet = new HashSet<string>(handles, StringComparer.OrdinalIgnoreCase);
@@ -99,6 +99,15 @@ public class CodeforcesApiService : ApiService, ICodeforcesApiService
         {
             var url = $"https://codeforces.com/api/contest.standings?contestId={contestId}";
             result = await HandleRequestAsync<CodeforcesContestStanding>(url);
+        }
+
+        if (aliases is not null)
+        {
+            foreach (var member in result.Rows.SelectMany(row => row.Party.Members))
+            {
+                if (aliases.TryGetValue(member.Handle, out var canonical))
+                    member.Handle = canonical;
+            }
         }
 
         result.Rows = result.Rows

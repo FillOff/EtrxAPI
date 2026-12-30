@@ -18,9 +18,9 @@ public class CodeforcesEvery30MinutesBackgroundService : LoaderBackgroundService
 
         try
         {
+            await loaderService.UpdateUsersAsync();
             await loaderService.UpdateContestsAsync();
             await loaderService.UpdateProblemsAsync();
-            await loaderService.UpdateUsersAsync();
         }
         finally
         {
